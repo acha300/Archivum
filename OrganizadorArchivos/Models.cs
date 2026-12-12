@@ -102,6 +102,18 @@ public class FileEntry
     public long HashSize { get; set; }
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
     public long HashTime { get; set; }
+
+    // ---- Para reconocer el archivo si se mueve o renombra desde el Explorador ----
+    /// <summary>Tamaño, fecha de modificación y de creación (UTC, en ticks) la última vez que se revisó el disco.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public long DiskSize { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public long DiskTime { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public long DiskCreated { get; set; }
+    /// <summary>Desde cuándo no se encuentra (solo en <see cref="Library.MissingFiles"/>).</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public DateTime? MissingSince { get; set; }
 }
 
 /// <summary>Datos de una carpeta (sus propias etiquetas). Las carpetas existen en el disco;
@@ -116,6 +128,11 @@ public class FolderEntry
     public DateTime AddedAt { get; set; } = DateTime.Now;
     /// <summary>Ya tiene etiquetas pero sigue en «Nuevos» hasta que se pulse «Confirmar».</summary>
     public bool Pending { get; set; }
+    /// <summary>Fecha de creación en el disco (UTC, en ticks): sirve para reconocerla si se mueve o renombra.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public long DiskCreated { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public DateTime? MissingSince { get; set; }
 }
 
 /// <summary>Contenido de biblioteca.json (se guarda en la carpeta principal).</summary>
@@ -125,6 +142,9 @@ public class Library
     public List<FileTag> Tags { get; set; } = new();
     public List<FileEntry> Files { get; set; } = new();
     public List<FolderEntry> Folders { get; set; } = new();
+    /// <summary>Datos de lo que ya no se encuentra en el disco. Se guardan un tiempo por si reaparece en otro lugar.</summary>
+    public List<FileEntry> MissingFiles { get; set; } = new();
+    public List<FolderEntry> MissingFolders { get; set; } = new();
     /// <summary>Ya se pasaron a la carpeta las etiquetas que versiones anteriores ponían en cada archivo.</summary>
     public bool FolderTagsMigrated { get; set; }
     /// <summary>Pares de archivos que el usuario marcó como «no son duplicados» ("idA|idB", ordenados).</summary>

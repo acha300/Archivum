@@ -27,6 +27,7 @@ public partial class MainWindow : Window
         DupsView.Changed += SetDupsBadge;
         DarkModeItem.IsChecked = Theme.Current.IsDark;
         Loaded += (_, _) => Init();
+        Closed += (_, _) => EnsureExit();
     }
 
     /// <summary>
@@ -115,7 +116,7 @@ public partial class MainWindow : Window
         {
             AppDialog.Show(this,
                 "¡Bienvenido!\n\nElige la carpeta donde se guardarán tus archivos.\n" +
-                $"Dentro se creará la carpeta «{LibraryService.ProjectFolderName}» con las carpetas 2025 y 2026.",
+                $"Dentro se creará la carpeta «{LibraryService.ProjectFolderName}» con la carpeta del año actual ({DateTime.Now.Year}).",
                 "Archivum", MessageBoxButton.OK, MessageBoxImage.Information);
             root = PickFolder();
             if (root == null) { Close(); return; }
@@ -770,6 +771,16 @@ public partial class MainWindow : Window
         if (e.Data.GetData(DataFormats.FileDrop) is string[] paths) _ = ImportPaths(paths);
     }
 
+    /// <summary>
+    /// Seguro: alguna vez el proceso quedó vivo sin ventana después de cerrar (y no dejaba abrir ni actualizar la app).
+    /// Si en 3 segundos no terminó solo, se termina aquí. Todo se guarda antes de cerrar la ventana.
+    /// </summary>
+    static void EnsureExit() => new Thread(() =>
+    {
+        Thread.Sleep(3000);
+        System.Diagnostics.Process.GetCurrentProcess().Kill();
+    }) { IsBackground = true }.Start();
+
     void Window_Closing(object? sender, System.ComponentModel.CancelEventArgs e)
     {
         SaveNote(); // por si se estaba escribiendo una nota
@@ -866,7 +877,8 @@ public partial class MainWindow : Window
             foreach (var top in topFolders)
             {
                 Directory.CreateDirectory(lib.FolderFullPath(year, top));
-                lib.SetFolderTags(year, top, tagIds);
+                // Sin etiquetas elegidas, la carpeta lleva al menos «carpeta»
+                lib.SetFolderTags(year, top, tagIds.Count == 0 && lib.FolderTag is { } ft ? new() { ft.Id } : tagIds);
             }
             SetBusy(false);
             SaveAndRefresh();

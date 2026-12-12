@@ -16,7 +16,8 @@ public class LibraryService
     /// <summary>Nombre que tenía esa carpeta antes de que la app se llamara Archivum. Se sigue aceptando.</summary>
     public const string LegacyFolderName = "databaul";
     public const string DataFileName = "biblioteca.json";
-    static readonly int[] DefaultYears = { 2025, 2026 };
+    /// <summary>Años que creaban siempre las primeras versiones (solo para pasar bibliotecas muy viejas).</summary>
+    static readonly int[] LegacyYears = { 2025, 2026 };
     static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
 
     /// <summary>Todos los archivos, en subcarpetas también, sin ocultos/de sistema ni carpetas sin permiso.</summary>
@@ -81,7 +82,7 @@ public class LibraryService
         File.Move(oldData, Path.Combine(root, DataFileName));
 
         var oldLibrary = JsonSerializer.Deserialize<Library>(File.ReadAllText(Path.Combine(root, DataFileName)));
-        var years = (oldLibrary?.Years ?? new()).Concat(DefaultYears).Distinct();
+        var years = (oldLibrary?.Years ?? new()).Concat(LegacyYears).Distinct();
         foreach (var y in years)
         {
             var oldYearDir = Path.Combine(parent, y.ToString());
@@ -101,12 +102,12 @@ public class LibraryService
     {
         if (File.Exists(DataPath))
             Data = JsonSerializer.Deserialize<Library>(File.ReadAllText(DataPath)) ?? new();
-
-        foreach (var y in DefaultYears)
-            if (!Data.Years.Contains(y)) Data.Years.Add(y);
+        else
+            Data.Years.Add(DateTime.Now.Year); // primera vez en esta ubicación: se crea la carpeta del año actual
 
         Sync();
         EnsureBaseTags();
+        TagNewFolders();
         Save();
     }
 
@@ -128,8 +129,34 @@ public class LibraryService
     public void Resync()
     {
         Sync();
+        TagNewFolders();
         Save();
     }
+
+    /// <summary>
+    /// Las carpetas que la app todavía no conocía (copiadas o movidas desde el Explorador, y las subcarpetas)
+    /// reciben la etiqueta «carpeta». Las que ya tienen registro no se tocan: si el usuario le quitó
+    /// la etiqueta a una, se respeta.
+    /// </summary>
+    void TagNewFolders()
+    {
+        var tag = FolderTag;
+        if (tag == null) return;
+        foreach (var y in Data.Years)
+        {
+            var known = Data.Folders.Where(f => f.Year == y).Select(f => f.Path).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            foreach (var path in SubFolders(y, "", recursive: true))
+                if (known.Add(path))
+                    Data.Folders.Add(new FolderEntry
+                    {
+                        Year = y, Path = path, TagIds = { tag.Id }, AddedAt = SafeCreationTime(FolderFullPath(y, path)),
+                        DiskCreated = Directory.GetCreationTimeUtc(FolderFullPath(y, path)).Ticks,
+                    });
+        }
+    }
+
+    /// <summary>La etiqueta base «carpeta».</summary>
+    public FileTag? FolderTag => Data.Tags.FirstOrDefault(t => t.IsUnique);
 
     /// <summary>Pone la biblioteca al día con lo que realmente hay en las carpetas.</summary>
     void Sync()
@@ -139,48 +166,119 @@ public class LibraryService
             if (int.TryParse(Path.GetFileName(dir), out var y) && y is >= 1900 and <= 2200 && !Data.Years.Contains(y))
                 Data.Years.Add(y);
 
+        // Siempre debe haber al menos un año
+        if (Data.Years.Count == 0) Data.Years.Add(DateTime.Now.Year);
+
         foreach (var y in Data.Years)
             Directory.CreateDirectory(YearFolder(y));
 
-        // Quitar registros de archivos que ya no existen
-        // (y de archivos de caché como .blend1, que se ignoran; el archivo sigue en el disco)
-        Data.Files.RemoveAll(f => !File.Exists(FullPath(f)) || IsCacheFile(f.FileName));
-
-        // Quitar datos de carpetas que ya no existen (o de años que ya no están)
-        Data.Folders.RemoveAll(f => !Data.Years.Contains(f.Year) || string.IsNullOrEmpty(f.Path)
-                                    || !Directory.Exists(FolderFullPath(f.Year, f.Path)));
+        SyncWithDisk();
 
         // Descartes de duplicados de archivos que ya no existen
-        var fileIds = Data.Files.Select(f => f.Id).ToHashSet();
+        var fileIds = Data.Files.Concat(Data.MissingFiles).Select(f => f.Id).ToHashSet();
         Data.DupIgnored.RemoveAll(k => k.Split('|') is not [var a, var b] || !fileIds.Contains(a) || !fileIds.Contains(b));
 
         // Quitar referencias a etiquetas borradas
         var tagIds = Data.Tags.Select(t => t.Id).ToHashSet();
-        foreach (var f in Data.Files)
-            f.TagIds.RemoveAll(id => !tagIds.Contains(id));
-        foreach (var f in Data.Folders)
-            f.TagIds.RemoveAll(id => !tagIds.Contains(id));
-
-        // Agregar archivos copiados a mano dentro de las carpetas de año (incluidas subcarpetas)
-        foreach (var y in Data.Years)
-        {
-            var yearDir = YearFolder(y);
-            var known = Data.Files.Where(f => f.Year == y)
-                .Select(f => f.FileName).ToHashSet(StringComparer.OrdinalIgnoreCase);
-
-            foreach (var path in VisibleFiles(yearDir))
-            {
-                var relative = Path.GetRelativePath(yearDir, path);
-                if (known.Add(relative))
-                    Data.Files.Add(new FileEntry { FileName = relative, Year = y, AddedAt = File.GetCreationTime(path) });
-            }
-        }
+        foreach (var ids in Data.Files.Concat(Data.MissingFiles).Select(f => f.TagIds)
+                     .Concat(Data.Folders.Concat(Data.MissingFolders).Select(f => f.TagIds)))
+            ids.RemoveAll(id => !tagIds.Contains(id));
 
         if (!Data.FolderTagsMigrated)
         {
             MoveUploadTagsToFolders();
             Data.FolderTagsMigrated = true;
         }
+    }
+
+    /// <summary>Cuánto se recuerdan los datos de algo que desapareció, por si vuelve o aparece en otro lugar.</summary>
+    static readonly TimeSpan KeepMissing = TimeSpan.FromDays(30);
+
+    static string DiskKey(int year, string path) => $"{year}|{path}".ToLowerInvariant();
+
+    /// <summary>
+    /// Compara los registros con el disco: lo que se movió o renombró desde el Explorador conserva sus datos,
+    /// lo nuevo se agrega y lo que ya no está se quita.
+    /// </summary>
+    void SyncWithDisk()
+    {
+        // Lo que hay ahora (incluidas subcarpetas, sin ocultos ni archivos de caché como .blend1)
+        var files = new Dictionary<string, MoveTracker.Found>();
+        var folders = new Dictionary<string, (int Year, string Path, long Created)>();
+        foreach (var y in Data.Years)
+        {
+            var yearDir = YearFolder(y);
+            foreach (var fi in new DirectoryInfo(yearDir).EnumerateFiles("*", AllVisibleFiles))
+            {
+                if (IsCacheFile(fi.Name)) continue;
+                var rel = Path.GetRelativePath(yearDir, fi.FullName);
+                try
+                {
+                    files[DiskKey(y, rel)] = new(y, rel, fi.Length, fi.LastWriteTimeUtc.Ticks, fi.CreationTimeUtc.Ticks);
+                }
+                catch (FileNotFoundException) { /* desapareció mientras se revisaba */ }
+            }
+            foreach (var path in SubFolders(y, "", recursive: true))
+                folders[DiskKey(y, path)] = (y, path, Directory.GetCreationTimeUtc(FolderFullPath(y, path)).Ticks);
+        }
+
+        // Lo que tenía registro y ya no está en su lugar
+        Data.Files.RemoveAll(f => IsCacheFile(f.FileName));
+        Data.Folders.RemoveAll(f => string.IsNullOrEmpty(f.Path));
+        var lostFiles = Data.Files.Where(f => !File.Exists(FullPath(f))).ToHashSet();
+        var lostFolders = Data.Folders.Where(f => !Data.Years.Contains(f.Year) || !Directory.Exists(FolderFullPath(f.Year, f.Path))).ToHashSet();
+        Data.Files.RemoveAll(lostFiles.Contains);
+        Data.Folders.RemoveAll(lostFolders.Contains);
+
+        // ¿Apareció en otro lugar?
+        var knownFiles = Data.Files.Select(f => DiskKey(f.Year, f.FileName)).ToHashSet();
+        var newFiles = files.Where(f => !knownFiles.Contains(f.Key)).Select(f => f.Value).ToList();
+        var moved = new List<(int, string, int, string)>();
+        foreach (var (old, now) in MoveTracker.MatchFiles(lostFiles.Concat(Data.MissingFiles), newFiles))
+        {
+            moved.Add((old.Year, old.FileName, now.Year, now.Path));
+            (old.Year, old.FileName, old.MissingSince) = (now.Year, now.Path, null);
+            lostFiles.Remove(old);
+            Data.MissingFiles.Remove(old);
+            Data.Files.Add(old);
+            knownFiles.Add(DiskKey(now.Year, now.Path));
+        }
+        var knownFolders = Data.Folders.Select(f => DiskKey(f.Year, f.Path)).ToHashSet();
+        var newFolders = folders.Where(f => !knownFolders.Contains(f.Key)).Select(f => f.Value).ToList();
+        foreach (var (old, year, path) in MoveTracker.MatchFolders(lostFolders.Concat(Data.MissingFolders), newFolders, moved))
+        {
+            (old.Year, old.Path, old.MissingSince) = (year, path, null);
+            lostFolders.Remove(old);
+            Data.MissingFolders.Remove(old);
+            Data.Folders.Add(old);
+        }
+
+        // Archivos nuevos de verdad
+        foreach (var n in newFiles.Where(n => !knownFiles.Contains(DiskKey(n.Year, n.Path))))
+            Data.Files.Add(new FileEntry { FileName = n.Path, Year = n.Year, AddedAt = new DateTime(n.Created, DateTimeKind.Utc).ToLocalTime() });
+
+        // Lo que no apareció: se recuerda un tiempo, si tenía algo que valga la pena conservar
+        var today = DateTime.Now;
+        var folderTag = FolderTag?.Id;
+        foreach (var f in lostFiles.Where(f => f.DiskTime != 0 && (f.TagIds.Count > 0 || f.Archived || !string.IsNullOrEmpty(f.Note))))
+        {
+            f.MissingSince = today;
+            Data.MissingFiles.Add(f);
+        }
+        foreach (var f in lostFolders.Where(f => f.DiskCreated != 0 && !(f.TagIds.Count == 1 && f.TagIds[0] == folderTag)))
+        {
+            f.MissingSince = today;
+            Data.MissingFolders.Add(f);
+        }
+        Data.MissingFiles.RemoveAll(f => today - f.MissingSince > KeepMissing);
+        Data.MissingFolders.RemoveAll(f => today - f.MissingSince > KeepMissing);
+
+        // Guardar cómo es cada uno ahora, para reconocerlo la próxima vez
+        foreach (var f in Data.Files)
+            if (files.TryGetValue(DiskKey(f.Year, f.FileName), out var d))
+                (f.DiskSize, f.DiskTime, f.DiskCreated) = (d.Size, d.Modified, d.Created);
+        foreach (var f in Data.Folders)
+            if (folders.TryGetValue(DiskKey(f.Year, f.Path), out var d)) f.DiskCreated = d.Created;
     }
 
     /// <summary>
@@ -503,6 +601,9 @@ public class LibraryService
             if (!ids.Contains(target.Id)) ids.Add(target.Id);
             changed++;
         }
+        // También en lo que se recuerda por si reaparece (no cuenta como cambiado)
+        foreach (var ids in Data.MissingFiles.Select(f => f.TagIds).Concat(Data.MissingFolders.Select(f => f.TagIds)))
+            if (ids.RemoveAll(id => id == source.Id) > 0 && !ids.Contains(target.Id)) ids.Add(target.Id);
         Data.Tags.Remove(source);
         return changed;
     }
