@@ -1,3 +1,5 @@
+<img src="OrganizadorArchivos/Assets/logo.png" width="96" alt="Logo de Archivum">
+
 # Archivum
 
 Organizador de archivos para Windows, hecho con C# y WPF (.NET 8). Guarda los archivos por año y permite encontrarlos con etiquetas, notas y búsqueda.

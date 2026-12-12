@@ -10,6 +10,7 @@
     <AssemblyName>Archivum</AssemblyName>
     <RootNamespace>OrganizadorArchivos</RootNamespace>
     <Product>Archivum</Product>
+    <ApplicationIcon>Assets\archivum.ico</ApplicationIcon>
   </PropertyGroup>
 
   <ItemGroup>

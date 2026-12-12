@@ -140,10 +140,14 @@
                 </StackPanel>
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                     <!-- Logo -->
-                    <Border Width="38" Height="38" CornerRadius="9" Background="{DynamicResource Accent}" Margin="0,0,12,0">
-                        <TextBlock Text="&#xE7B8;" FontFamily="Segoe MDL2 Assets" FontSize="19" Foreground="White"
-                                   HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                    </Border>
+                    <Viewbox Width="38" Height="38" Margin="0,0,12,0">
+                        <Canvas Width="256" Height="256">
+                            <Rectangle Width="256" Height="256" RadiusX="58" RadiusY="58" Fill="#232830"/>
+                            <Rectangle Canvas.Left="44" Canvas.Top="58" Width="168" Height="44" RadiusX="12" RadiusY="12" Fill="White"/>
+                            <Path Fill="White" Data="M56,112 L200,112 L200,182 Q200,198 184,198 L72,198 Q56,198 56,182 Z"/>
+                            <Rectangle Canvas.Left="96" Canvas.Top="132" Width="64" Height="26" RadiusX="8" RadiusY="8" Fill="#3B82F6"/>
+                        </Canvas>
+                    </Viewbox>
                     <StackPanel VerticalAlignment="Center">
                         <TextBlock Text="Archivum" FontSize="18" FontWeight="SemiBold"/>
                         <TextBlock x:Name="RootText" Foreground="{DynamicResource Muted}" FontSize="12" TextTrimming="CharacterEllipsis"
