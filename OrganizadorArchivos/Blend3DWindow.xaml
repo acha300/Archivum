@@ -5,6 +5,12 @@
         Title="Visor 3D" Width="1000" Height="720" MinWidth="500" MinHeight="400"
         WindowStartupLocation="CenterOwner" FontFamily="Segoe UI" FontSize="13" Background="#1F2329"
         KeyDown="Window_KeyDown">
+    <!-- Sin la barra de título de Windows: se arrastra desde el encabezado -->
+    <WindowChrome.WindowChrome>
+        <WindowChrome CaptionHeight="42" ResizeBorderThickness="6" CornerRadius="0"
+                      GlassFrameThickness="0,0,0,1" UseAeroCaptionButtons="False"/>
+    </WindowChrome.WindowChrome>
+    <Border BorderBrush="#374151" BorderThickness="1">
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
@@ -12,15 +18,41 @@
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
-        <DockPanel Margin="14,10">
-            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+        <DockPanel>
+        <local:CaptionButtons DockPanel.Dock="Right" OnDark="True"/>
+        <DockPanel Margin="14,10,10,10">
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" WindowChrome.IsHitTestVisibleInChrome="True">
                 <ToggleButton x:Name="WireToggle" Content="Ver aristas" Padding="10,4" Margin="0,0,6,0"
-                              Click="WireToggle_Click" IsEnabled="False"/>
+                              Click="WireToggle_Click" IsEnabled="False">
+                    <ToggleButton.Template>
+                        <ControlTemplate TargetType="ToggleButton">
+                            <Border x:Name="bd" Background="{DynamicResource Card}" BorderBrush="{DynamicResource Line}" BorderThickness="1"
+                                    CornerRadius="6" Padding="{TemplateBinding Padding}">
+                                <ContentPresenter x:Name="cp" TextElement.Foreground="{DynamicResource Text}"
+                                                  HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Border>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="bd" Property="Background" Value="{DynamicResource Hover}"/>
+                                </Trigger>
+                                <Trigger Property="IsChecked" Value="True">
+                                    <Setter TargetName="bd" Property="Background" Value="{DynamicResource Accent}"/>
+                                    <Setter TargetName="bd" Property="BorderBrush" Value="{DynamicResource Accent}"/>
+                                    <Setter TargetName="cp" Property="TextElement.Foreground" Value="White"/>
+                                </Trigger>
+                                <Trigger Property="IsEnabled" Value="False">
+                                    <Setter TargetName="bd" Property="Opacity" Value="0.5"/>
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </ToggleButton.Template>
+                </ToggleButton>
                 <Button Content="Centrar" Padding="10,4" Margin="0,0,6,0" Click="Reset_Click"/>
                 <Button x:Name="OpenButton" Content="Abrir en Blender" Padding="10,4" Click="OpenBlender_Click"/>
             </StackPanel>
             <TextBlock x:Name="TitleText" Foreground="White" FontSize="15" FontWeight="SemiBold"
                        VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+        </DockPanel>
         </DockPanel>
 
         <local:MeshView x:Name="Mesh" Grid.Row="1"/>
@@ -31,4 +63,5 @@
             <TextBlock x:Name="InfoText" Foreground="#9CA3AF" FontSize="12"/>
         </DockPanel>
     </Grid>
+    </Border>
 </Window>

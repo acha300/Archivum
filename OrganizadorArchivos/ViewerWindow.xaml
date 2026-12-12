@@ -5,6 +5,11 @@
         Title="Visor" Width="1150" Height="780" MinWidth="500" MinHeight="380"
         WindowStartupLocation="CenterOwner" Background="#111827" FontFamily="Segoe UI" FontSize="13"
         PreviewKeyDown="Window_PreviewKeyDown" Closed="Window_Closed">
+    <!-- Sin la barra de título de Windows: se arrastra desde el encabezado -->
+    <WindowChrome.WindowChrome>
+        <WindowChrome CaptionHeight="46" ResizeBorderThickness="6" CornerRadius="0"
+                      GlassFrameThickness="0,0,0,1" UseAeroCaptionButtons="False"/>
+    </WindowChrome.WindowChrome>
     <Window.Resources>
         <Style x:Key="NavButton" TargetType="Button">
             <Setter Property="Focusable" Value="False"/>
@@ -33,17 +38,22 @@
         </Style>
     </Window.Resources>
 
+    <Border BorderBrush="#374151" BorderThickness="1">
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
 
-        <DockPanel Margin="14,10">
-            <Button DockPanel.Dock="Right" Content="Abrir con Windows" Focusable="False" Click="OpenExternal_Click"/>
+        <DockPanel>
+        <local:CaptionButtons DockPanel.Dock="Right" OnDark="True"/>
+        <DockPanel Margin="14,10,10,10">
+            <Button DockPanel.Dock="Right" Content="Abrir con Windows" Focusable="False" Click="OpenExternal_Click"
+                    WindowChrome.IsHitTestVisibleInChrome="True"/>
             <TextBlock x:Name="CounterText" DockPanel.Dock="Right" Foreground="#9CA3AF" VerticalAlignment="Center" Margin="0,0,12,0"/>
             <TextBlock x:Name="NameText" Foreground="White" FontSize="15" FontWeight="SemiBold"
                        VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+        </DockPanel>
         </DockPanel>
 
         <Grid Grid.Row="1">
@@ -54,4 +64,5 @@
                     Margin="0,0,10,0" Click="Next_Click" ToolTip="Siguiente (→)"/>
         </Grid>
     </Grid>
+    </Border>
 </Window>

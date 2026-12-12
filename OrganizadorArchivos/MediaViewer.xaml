@@ -14,11 +14,7 @@
             <Image x:Name="ImageView" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality"/>
             <!-- Texto de Word o tabla de Excel -->
             <ContentControl x:Name="DocHost" Focusable="False"/>
-            <MediaElement x:Name="VideoView" LoadedBehavior="Manual" UnloadedBehavior="Close" Stretch="Uniform"
-                          ScrubbingEnabled="True"
-                          MediaOpened="VideoView_MediaOpened" MediaEnded="VideoView_MediaEnded"
-                          MediaFailed="VideoView_MediaFailed"
-                          MouseLeftButtonUp="VideoView_MouseLeftButtonUp"/>
+            <local:VideoPlayer x:Name="VideoView" MouseLeftButtonUp="VideoView_MouseLeftButtonUp"/>
             <StackPanel x:Name="AudioPanel" Visibility="Collapsed" HorizontalAlignment="Center" VerticalAlignment="Center"
                         MouseLeftButtonUp="VideoView_MouseLeftButtonUp" Background="Transparent">
                 <Border Width="96" Height="96" CornerRadius="48" Background="#0EA5E9" HorizontalAlignment="Center">
@@ -60,8 +56,6 @@
                        VerticalAlignment="Center" Margin="8,0,0,0" Text="0:00 / 0:00"/>
             <Slider x:Name="SeekSlider" VerticalAlignment="Center" Margin="8,0,0,0" Focusable="False"
                     IsMoveToPointEnabled="True"
-                    PreviewMouseLeftButtonDown="SeekSlider_PreviewMouseLeftButtonDown"
-                    PreviewMouseLeftButtonUp="SeekSlider_PreviewMouseLeftButtonUp"
                     ValueChanged="SeekSlider_ValueChanged"/>
         </DockPanel>
     </Grid>

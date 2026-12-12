@@ -42,6 +42,7 @@ public partial class MediaViewer : UserControl
     readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromMilliseconds(250) };
     bool isPlaying;
     bool isSeeking;
+    IDisposable? diskHold;
     string? currentPath;
 
     /// <summary>Archivo que se está mostrando ahora (null si ninguno).</summary>
@@ -51,6 +52,12 @@ public partial class MediaViewer : UserControl
     {
         InitializeComponent();
         timer.Tick += (_, _) => UpdateTime();
+        VideoView.Opened += VideoView_Opened;
+        VideoView.Ended += VideoView_Ended;
+        VideoView.Failed += VideoView_Failed;
+        // La barra marca el clic como atendido antes de avisar: hay que pedir también los ya atendidos
+        SeekSlider.AddHandler(PreviewMouseLeftButtonDownEvent, new MouseButtonEventHandler(SeekSlider_Down), true);
+        SeekSlider.AddHandler(PreviewMouseLeftButtonUpEvent, new MouseButtonEventHandler(SeekSlider_Up), true);
     }
 
     /// <summary>Ancho máximo al decodificar fotos (0 = tamaño original). Ahorra memoria en la vista previa.</summary>
@@ -90,10 +97,8 @@ public partial class MediaViewer : UserControl
                 // El audio usa el mismo reproductor; en vez de imagen se ve una nota musical
                 if (GetKind(path) == MediaKind.Audio) AudioPanel.Visibility = Visibility.Visible;
                 VideoControls.Visibility = Visibility.Visible;
-                VideoView.Source = new Uri(path);
-                VideoView.Play();
-                if (AutoPlay) SetPlaying(true);
-                else { VideoView.Pause(); SetPlaying(false); } // muestra el primer cuadro
+                VideoView.Open(path, AutoPlay); // en pausa muestra el primer cuadro
+                SetPlaying(AutoPlay);
                 timer.Start();
                 break;
 
@@ -172,9 +177,7 @@ public partial class MediaViewer : UserControl
     public void Release()
     {
         timer.Stop();
-        VideoView.Stop();
         VideoView.Close();
-        VideoView.Source = null;
         ImageView.Source = null;
         MessageText.Text = "";
         VideoControls.Visibility = Visibility.Collapsed;
@@ -184,14 +187,16 @@ public partial class MediaViewer : UserControl
         pdf = null;
         DocHost.Content = null;
         SeekSlider.Value = 0;
+        SeekSlider.Maximum = 0; // que no quede la duración del archivo anterior
         TimeText.Text = "0:00 / 0:00";
-        isPlaying = false;
+        isSeeking = false;
+        SetPlaying(false);
         currentPath = null;
     }
 
     public void TogglePlay()
     {
-        if (VideoView.Source == null) return;
+        if (!VideoView.HasMedia) return;
         if (isPlaying) VideoView.Pause(); else VideoView.Play();
         SetPlaying(!isPlaying);
     }
@@ -199,6 +204,9 @@ public partial class MediaViewer : UserControl
     void SetPlaying(bool playing)
     {
         isPlaying = playing;
+        // Mientras suena algo, el análisis de duplicados no usa el disco (para que no haya cortes)
+        if (playing) diskHold ??= DupFinder.Hold();
+        else { diskHold?.Dispose(); diskHold = null; }
         PlayButton.Content = playing ? "❚❚" : "▶";
     }
 
@@ -395,13 +403,13 @@ public partial class MediaViewer : UserControl
 
     // ---------- Videos ----------
 
-    void VideoView_MediaOpened(object sender, RoutedEventArgs e)
+    void VideoView_Opened()
     {
-        SeekSlider.Maximum = VideoView.NaturalDuration.HasTimeSpan ? VideoView.NaturalDuration.TimeSpan.TotalSeconds : 0;
+        SeekSlider.Maximum = VideoView.Duration.TotalSeconds;
         UpdateTime();
     }
 
-    void VideoView_MediaEnded(object sender, RoutedEventArgs e)
+    void VideoView_Ended()
     {
         VideoView.Pause();
         VideoView.Position = TimeSpan.Zero;
@@ -409,7 +417,7 @@ public partial class MediaViewer : UserControl
         UpdateTime();
     }
 
-    void VideoView_MediaFailed(object sender, ExceptionRoutedEventArgs e)
+    void VideoView_Failed()
     {
         var ext = currentPath != null ? Path.GetExtension(currentPath) : "";
         bool audio = currentPath != null && GetKind(currentPath) == MediaKind.Audio;
@@ -428,10 +436,16 @@ public partial class MediaViewer : UserControl
         MuteButton.Content = VideoView.IsMuted ? "🔇" : "🔊";
     }
 
-    void SeekSlider_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e) => isSeeking = true;
-
-    void SeekSlider_PreviewMouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+    void SeekSlider_Down(object sender, MouseButtonEventArgs e)
     {
+        isSeeking = true;
+        if (e.Handled) SeekSlider.CaptureMouse(); // clic en la barra: enterarse aunque se suelte fuera de ella
+    }
+
+    void SeekSlider_Up(object sender, MouseButtonEventArgs e)
+    {
+        if (!isSeeking) return;
+        if (SeekSlider.IsMouseCaptured) SeekSlider.ReleaseMouseCapture();
         VideoView.Position = TimeSpan.FromSeconds(SeekSlider.Value);
         isSeeking = false;
     }
@@ -443,7 +457,7 @@ public partial class MediaViewer : UserControl
 
     void UpdateTime()
     {
-        if (isSeeking || VideoView.Source == null) return;
+        if (isSeeking || !VideoView.HasMedia) return;
         var pos = VideoView.Position;
         SeekSlider.Value = Math.Min(pos.TotalSeconds, SeekSlider.Maximum);
         TimeText.Text = $"{Format(pos)} / {Format(TimeSpan.FromSeconds(SeekSlider.Maximum))}";
