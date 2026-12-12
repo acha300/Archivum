@@ -57,7 +57,8 @@ public partial class MediaViewer : UserControl
         VideoView.Failed += VideoView_Failed;
         // La barra marca el clic como atendido antes de avisar: hay que pedir también los ya atendidos
         SeekSlider.AddHandler(PreviewMouseLeftButtonDownEvent, new MouseButtonEventHandler(SeekSlider_Down), true);
-        SeekSlider.AddHandler(PreviewMouseLeftButtonUpEvent, new MouseButtonEventHandler(SeekSlider_Up), true);
+        // Al soltar no se usa el aviso «Preview»: el clic llegaría después al video y lo pausaría
+        SeekSlider.AddHandler(MouseLeftButtonUpEvent, new MouseButtonEventHandler(SeekSlider_Up), true);
     }
 
     /// <summary>Ancho máximo al decodificar fotos (0 = tamaño original). Ahorra memoria en la vista previa.</summary>
