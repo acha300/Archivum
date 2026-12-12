@@ -5,14 +5,16 @@ namespace OrganizadorArchivos;
 
 /// <summary>
 /// Maneja la carpeta del proyecto, que se crea dentro de la carpeta elegida:
-///   CarpetaElegida\databaul\2025\...           archivos del año 2025
-///   CarpetaElegida\databaul\2026\...           archivos del año 2026
-///   CarpetaElegida\databaul\biblioteca.json    etiquetas y datos de cada archivo
+///   CarpetaElegida\Archivum\2025\...           archivos del año 2025
+///   CarpetaElegida\Archivum\2026\...           archivos del año 2026
+///   CarpetaElegida\Archivum\biblioteca.json    etiquetas y datos de cada archivo
 /// </summary>
 public class LibraryService
 {
     /// <summary>Nombre de la carpeta que contiene las carpetas de año.</summary>
-    public const string ProjectFolderName = "databaul";
+    public const string ProjectFolderName = "Archivum";
+    /// <summary>Nombre que tenía esa carpeta antes de que la app se llamara Archivum. Se sigue aceptando.</summary>
+    public const string LegacyFolderName = "databaul";
     public const string DataFileName = "biblioteca.json";
     static readonly int[] DefaultYears = { 2025, 2026 };
     static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
@@ -40,21 +42,35 @@ public class LibraryService
         Directory.EnumerateFiles(folder, "*", AllVisibleFiles).Where(f => !IsCacheFile(f));
 
     /// <param name="chosenFolder">
-    /// Carpeta elegida por el usuario. Si ya se llama "databaul" se usa tal cual;
-    /// si no, se usa (y crea) la subcarpeta "databaul" dentro de ella.
+    /// Carpeta elegida por el usuario. Si ya se llama "Archivum" (o "databaul", el nombre anterior) se usa tal cual;
+    /// si no, se usa (y crea) la subcarpeta "Archivum" dentro de ella.
     /// </param>
     public LibraryService(string chosenFolder)
     {
         var trimmed = Path.TrimEndingDirectorySeparator(chosenFolder);
-        bool isProjectFolder = Path.GetFileName(trimmed).Equals(ProjectFolderName, StringComparison.OrdinalIgnoreCase);
+        bool isProjectFolder = IsProjectFolder(trimmed);
         Root = isProjectFolder ? trimmed : Path.Combine(trimmed, ProjectFolderName);
-        if (!isProjectFolder) MigrateOldLayout(trimmed, Root);
+        if (!isProjectFolder)
+        {
+            // Biblioteca creada con el nombre anterior: se usa esa, en vez de empezar una vacía al lado
+            var legacy = Path.Combine(trimmed, LegacyFolderName);
+            if (!File.Exists(Path.Combine(Root, DataFileName)) && File.Exists(Path.Combine(legacy, DataFileName))) Root = legacy;
+            else MigrateOldLayout(trimmed, Root);
+        }
         Directory.CreateDirectory(Root);
+    }
+
+    /// <summary>¿La carpeta ya es la de una biblioteca, por su nombre (actual o anterior)?</summary>
+    public static bool IsProjectFolder(string folder)
+    {
+        var name = Path.GetFileName(folder);
+        return name.Equals(ProjectFolderName, StringComparison.OrdinalIgnoreCase)
+            || name.Equals(LegacyFolderName, StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>
     /// Versiones anteriores guardaban 2025, 2026 y biblioteca.json directamente en la carpeta elegida.
-    /// Si se encuentra esa estructura (y aún no existe "databaul"), se mueve adentro de "databaul".
+    /// Si se encuentra esa estructura (y aún no existe "Archivum"), se mueve adentro de "Archivum".
     /// </summary>
     static void MigrateOldLayout(string parent, string root)
     {
@@ -356,7 +372,7 @@ public class LibraryService
     /// <summary>Una copia pendiente: archivo de origen y ruta destino relativa a la carpeta del año.</summary>
     public record ImportJob(string Source, string TargetRelative);
 
-    /// <summary>¿La ruta está dentro de databaul? (no se puede subir databaul dentro de sí misma)</summary>
+    /// <summary>¿La ruta está dentro de la carpeta principal? (no se puede subir dentro de sí misma)</summary>
     public bool IsInsideRoot(string path)
     {
         var full = Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));

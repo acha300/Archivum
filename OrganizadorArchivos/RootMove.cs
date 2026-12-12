@@ -71,7 +71,7 @@ public class MoveJournal
 }
 
 /// <summary>
-/// Mueve o copia la carpeta principal (databaul) a otro lugar, archivo por archivo:
+/// Mueve o copia la carpeta principal (Archivum) a otro lugar, archivo por archivo:
 /// copia → verifica (tamaño + SHA-256 contra el origen) → y solo al final, como paso aparte,
 /// borra el origen. Un archivo con problemas no detiene el resto: queda en la lista de errores.
 /// </summary>
@@ -88,12 +88,14 @@ public static class RootMover
         AttributesToSkip = 0,
     };
 
-    /// <summary>La carpeta databaul que se usará en el destino elegido (igual que al elegir la carpeta principal).</summary>
+    /// <summary>La carpeta Archivum que se usará en el destino elegido (igual que al elegir la carpeta principal).</summary>
     public static string DestRootFor(string chosen)
     {
         var trimmed = Path.TrimEndingDirectorySeparator(Path.GetFullPath(chosen));
-        return Path.GetFileName(trimmed).Equals(LibraryService.ProjectFolderName, StringComparison.OrdinalIgnoreCase)
-            ? trimmed : Path.Combine(trimmed, LibraryService.ProjectFolderName);
+        if (LibraryService.IsProjectFolder(trimmed)) return trimmed;
+        // Un traslado a medias hacia la carpeta con el nombre anterior se retoma ahí mismo
+        var legacy = Path.Combine(trimmed, LibraryService.LegacyFolderName);
+        return File.Exists(MoveJournal.PathIn(legacy)) ? legacy : Path.Combine(trimmed, LibraryService.ProjectFolderName);
     }
 
     static bool SameOrInside(string a, string b)
