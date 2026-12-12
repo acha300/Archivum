@@ -103,7 +103,7 @@
             <Button x:Name="MaxButton" Style="{StaticResource CaptionButton}" Content="&#xE922;" Click="Maximize_Click" ToolTip="Maximizar"/>
             <Button Style="{StaticResource CloseCaptionButton}" Content="&#xE8BB;" Click="CloseWindow_Click" ToolTip="Cerrar"/>
         </StackPanel>
-        <Border x:Name="HeaderBar" Padding="18,12,10,12">
+        <Border x:Name="HeaderBar" Padding="18,10,10,10">
             <DockPanel>
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center"
                             WindowChrome.IsHitTestVisibleInChrome="True">
@@ -149,7 +149,7 @@
                         </Canvas>
                     </Viewbox>
                     <StackPanel VerticalAlignment="Center">
-                        <TextBlock Text="Archivum" FontFamily="Candara" FontSize="21" FontWeight="Bold"/>
+                        <TextBlock Text="Archivum" FontFamily="Candara" FontSize="28" FontWeight="Bold" LineHeight="30" LineStackingStrategy="BlockLineHeight"/>
                         <TextBlock x:Name="RootText" Foreground="{DynamicResource Muted}" FontSize="12" TextTrimming="CharacterEllipsis"
                                    MaxWidth="460"/>
                     </StackPanel>
