@@ -59,6 +59,10 @@ public partial class MediaViewer : UserControl
         SeekSlider.AddHandler(PreviewMouseLeftButtonDownEvent, new MouseButtonEventHandler(SeekSlider_Down), true);
         // Al soltar no se usa el aviso «Preview»: el clic llegaría después al video y lo pausaría
         SeekSlider.AddHandler(MouseLeftButtonUpEvent, new MouseButtonEventHandler(SeekSlider_Up), true);
+        VolumeSlider.AddHandler(PreviewMouseLeftButtonDownEvent, new MouseButtonEventHandler(VolumeSlider_Down), true);
+        VolumeSlider.AddHandler(MouseLeftButtonUpEvent, new MouseButtonEventHandler(VolumeSlider_Up), true);
+        VolumeSlider.MouseMove += VolumeSlider_MouseMove;
+        ApplyVolume();
     }
 
     /// <summary>Ancho máximo al decodificar fotos (0 = tamaño original). Ahorra memoria en la vista previa.</summary>
@@ -98,6 +102,7 @@ public partial class MediaViewer : UserControl
                 // El audio usa el mismo reproductor; en vez de imagen se ve una nota musical
                 if (GetKind(path) == MediaKind.Audio) AudioPanel.Visibility = Visibility.Visible;
                 VideoControls.Visibility = Visibility.Visible;
+                ApplyVolume(); // pudo cambiarse en el otro visor
                 VideoView.Open(path, AutoPlay); // en pausa muestra el primer cuadro
                 SetPlaying(AutoPlay);
                 timer.Start();
@@ -208,7 +213,8 @@ public partial class MediaViewer : UserControl
         // Mientras suena algo, el análisis de duplicados no usa el disco (para que no haya cortes)
         if (playing) diskHold ??= DupFinder.Hold();
         else { diskHold?.Dispose(); diskHold = null; }
-        PlayButton.Content = playing ? "❚❚" : "▶";
+        PlayButton.Content = playing ? "\uF8AE" : "\uF5B0"; // pausa / reproducir
+        PlayButton.Padding = new Thickness(playing ? 0 : 2, 0, 0, 0); // el triángulo se ve centrado un poco a la derecha
     }
 
     // ---------- Word y Excel ----------
@@ -433,8 +439,68 @@ public partial class MediaViewer : UserControl
 
     void MuteButton_Click(object sender, RoutedEventArgs e)
     {
-        VideoView.IsMuted = !VideoView.IsMuted;
-        MuteButton.Content = VideoView.IsMuted ? "🔇" : "🔊";
+        muted = !muted;
+        ApplyVolume();
+    }
+
+    // El volumen es el mismo en la vista previa y en el visor grande, y se recuerda al cerrar la app.
+    // Bajarlo a cero equivale a silenciar: al volver a activar el sonido se recupera el último nivel.
+    static double volume = Math.Clamp(AppConfig.Load().Volume, 1, 100);
+    static bool muted;
+    bool updatingVolume;
+    double volumeBeforeDrag;
+
+    void ApplyVolume()
+    {
+        VideoView.Volume = volume / 100;
+        VideoView.IsMuted = muted;
+        updatingVolume = true;
+        VolumeSlider.Value = muted ? 0 : volume;
+        updatingVolume = false;
+        // Altavoz con una, dos o tres ondas según el nivel; tachado si está en silencio
+        MuteButton.Content = muted ? "\uE74F" : volume < 34 ? "\uE993" : volume < 67 ? "\uE994" : "\uE995";
+        MuteButton.ToolTip = muted ? "Activar el sonido" : "Silenciar";
+        VolumeSlider.ToolTip = muted ? "Silenciado" : $"Volumen: {volume:0} %";
+    }
+
+    void VolumeSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (updatingVolume) return;
+        muted = e.NewValue < 1;
+        if (!muted) volume = e.NewValue;
+        ApplyVolume();
+    }
+
+    void VolumeSlider_Down(object sender, MouseButtonEventArgs e)
+    {
+        volumeBeforeDrag = volume;
+        if (e.Handled) VolumeSlider.CaptureMouse(); // clic en la barra: se puede seguir arrastrando
+    }
+
+    void VolumeSlider_MouseMove(object sender, MouseEventArgs e)
+    {
+        if (!VolumeSlider.IsMouseCaptured || VolumeSlider.ActualWidth <= 14) return;
+        const double half = 7; // medio botón redondo: la línea empieza y termina ahí
+        VolumeSlider.Value = 100 * Math.Clamp((e.GetPosition(VolumeSlider).X - half) / (VolumeSlider.ActualWidth - 2 * half), 0, 1);
+    }
+
+    void VolumeSlider_Up(object sender, MouseButtonEventArgs e)
+    {
+        if (VolumeSlider.IsMouseCaptured) VolumeSlider.ReleaseMouseCapture();
+        if (muted) volume = volumeBeforeDrag; // arrastrado hasta cero: no recordar el 1 % por el que pasó
+        var cfg = AppConfig.Load();
+        if (cfg.Volume == volume) return;
+        cfg.Volume = volume;
+        try { cfg.Save(); } catch { /* no es grave si no se guarda */ }
+    }
+
+    void VideoControls_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        bool narrow = e.NewSize.Width < 480;
+        Grid.SetRow(SeekPanel, narrow ? 0 : 1);
+        Grid.SetColumn(SeekPanel, narrow ? 0 : 1);
+        Grid.SetColumnSpan(SeekPanel, narrow ? 4 : 1);
+        SeekPanel.Margin = narrow ? new Thickness(0, 0, 0, 6) : new Thickness(8, 0, 8, 0);
     }
 
     void SeekSlider_Down(object sender, MouseButtonEventArgs e)

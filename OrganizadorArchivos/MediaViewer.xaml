@@ -3,6 +3,121 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:local="clr-namespace:OrganizadorArchivos"
              Unloaded="UserControl_Unloaded">
+    <UserControl.Resources>
+        <!-- Barras de tiempo y de volumen: línea fina con lo recorrido en azul y un botón redondo.
+             El fondo del visor es oscuro con los dos temas, por eso los colores son fijos. -->
+        <Style x:Key="SliderArea" TargetType="RepeatButton">
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="IsTabStop" Value="False"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RepeatButton">
+                        <Border Background="Transparent"/>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="SliderDone" TargetType="RepeatButton" BasedOn="{StaticResource SliderArea}">
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RepeatButton">
+                        <Grid Background="Transparent">
+                            <!-- Llega hasta el centro del botón redondo -->
+                            <Border Height="4" CornerRadius="2" Background="#3B82F6" Margin="7,0,-7,0"/>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="PlayerSlider" TargetType="Slider">
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="IsMoveToPointEnabled" Value="True"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Slider">
+                        <Grid Height="22" Background="Transparent">
+                            <Border x:Name="line" Height="4" CornerRadius="2" Background="#374151" Margin="7,0"/>
+                            <Track x:Name="PART_Track">
+                                <Track.DecreaseRepeatButton>
+                                    <RepeatButton Style="{StaticResource SliderDone}" Command="Slider.DecreaseLarge"/>
+                                </Track.DecreaseRepeatButton>
+                                <Track.IncreaseRepeatButton>
+                                    <RepeatButton Style="{StaticResource SliderArea}" Command="Slider.IncreaseLarge"/>
+                                </Track.IncreaseRepeatButton>
+                                <Track.Thumb>
+                                    <Thumb x:Name="thumb" Width="14" Height="14" Focusable="False" RenderTransformOrigin="0.5,0.5">
+                                        <Thumb.RenderTransform>
+                                            <ScaleTransform ScaleX="0.78" ScaleY="0.78"/>
+                                        </Thumb.RenderTransform>
+                                        <Thumb.Template>
+                                            <ControlTemplate TargetType="Thumb">
+                                                <Ellipse Fill="White"/>
+                                            </ControlTemplate>
+                                        </Thumb.Template>
+                                    </Thumb>
+                                </Track.Thumb>
+                            </Track>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <!-- Al acercar el ratón, el botón redondo crece -->
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="line" Property="Background" Value="#4B5563"/>
+                                <Trigger.EnterActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="thumb" Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleX)" To="1" Duration="0:0:0.12"/>
+                                            <DoubleAnimation Storyboard.TargetName="thumb" Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleY)" To="1" Duration="0:0:0.12"/>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </Trigger.EnterActions>
+                                <Trigger.ExitActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="thumb" Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleX)" To="0.78" Duration="0:0:0.12"/>
+                                            <DoubleAnimation Storyboard.TargetName="thumb" Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleY)" To="0.78" Duration="0:0:0.12"/>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </Trigger.ExitActions>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <!-- Botones redondos con icono -->
+        <Style x:Key="PlayerButton" TargetType="Button">
+            <Setter Property="Width" Value="34"/>
+            <Setter Property="Height" Value="34"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="#E5E7EB"/>
+            <Setter Property="FontFamily" Value="Segoe MDL2 Assets"/>
+            <Setter Property="FontSize" Value="16"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Grid>
+                            <Border Background="{TemplateBinding Background}" CornerRadius="17"/>
+                            <Border x:Name="hover" Background="White" CornerRadius="17" Opacity="0"/>
+                            <ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="hover" Property="Opacity" Value="0.14"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="hover" Property="Opacity" Value="0.26"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </UserControl.Resources>
     <Grid Background="#111827">
         <Grid.RowDefinitions>
             <RowDefinition Height="*"/>
@@ -47,16 +162,29 @@
         </DockPanel>
 
         <!-- Controles del video -->
-        <DockPanel x:Name="VideoControls" Grid.Row="1" Margin="8,6" Visibility="Collapsed">
-            <Button x:Name="PlayButton" DockPanel.Dock="Left" Content="▶" Width="38" Padding="0,5" Margin="0"
-                    Focusable="False" Click="PlayButton_Click" ToolTip="Reproducir / Pausar (Espacio)"/>
-            <Button x:Name="MuteButton" DockPanel.Dock="Right" Content="🔊" Width="38" Padding="0,5" Margin="6,0,0,0"
-                    Focusable="False" Click="MuteButton_Click" ToolTip="Silenciar"/>
-            <TextBlock x:Name="TimeText" DockPanel.Dock="Right" Foreground="#E5E7EB" FontSize="12"
-                       VerticalAlignment="Center" Margin="8,0,0,0" Text="0:00 / 0:00"/>
-            <Slider x:Name="SeekSlider" VerticalAlignment="Center" Margin="8,0,0,0" Focusable="False"
-                    IsMoveToPointEnabled="True"
-                    ValueChanged="SeekSlider_ValueChanged"/>
-        </DockPanel>
+        <!-- Con poco ancho (vista previa) la barra de tiempo pasa a una línea propia: ver VideoControls_SizeChanged -->
+        <Grid x:Name="VideoControls" Grid.Row="1" Margin="10,6,10,8" Visibility="Collapsed" SizeChanged="VideoControls_SizeChanged">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <Button x:Name="PlayButton" Grid.Row="1" Style="{StaticResource PlayerButton}" Background="#2563EB" Foreground="White"
+                    FontSize="14" Content="&#xF5B0;" Click="PlayButton_Click" ToolTip="Reproducir / Pausar (Espacio)"/>
+            <DockPanel x:Name="SeekPanel" Grid.Row="1" Grid.Column="1" VerticalAlignment="Center" Margin="8,0">
+                <TextBlock x:Name="TimeText" DockPanel.Dock="Right" Foreground="#E5E7EB" FontSize="12"
+                           VerticalAlignment="Center" Margin="8,0,0,0" Text="0:00 / 0:00"/>
+                <Slider x:Name="SeekSlider" Style="{StaticResource PlayerSlider}" ValueChanged="SeekSlider_ValueChanged"/>
+            </DockPanel>
+            <Button x:Name="MuteButton" Grid.Row="1" Grid.Column="2" Style="{StaticResource PlayerButton}" Content="&#xE995;"
+                    Click="MuteButton_Click" ToolTip="Silenciar"/>
+            <Slider x:Name="VolumeSlider" Grid.Row="1" Grid.Column="3" Style="{StaticResource PlayerSlider}" Width="96" Maximum="100"
+                    Margin="2,0,0,0" ValueChanged="VolumeSlider_ValueChanged"/>
+        </Grid>
     </Grid>
 </UserControl>

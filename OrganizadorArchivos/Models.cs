@@ -166,6 +166,8 @@ public class AppConfig
     public string? PendingMove { get; set; }
     /// <summary>Mostrar las etiquetas sugeridas según el tipo de archivo en la vista previa.</summary>
     public bool TagSuggestions { get; set; } = true;
+    /// <summary>Volumen de videos y audios, de 1 a 100.</summary>
+    public double Volume { get; set; } = 50;
 
     static string ConfigPath => System.IO.Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
