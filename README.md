@@ -14,6 +14,10 @@ Organizador de archivos para Windows, hecho con C# y WPF (.NET 8). Guarda los ar
 - Traslado de la carpeta principal a otro disco, con verificación de cada archivo.
 - Modo claro y modo oscuro.
 
+## Descargar
+
+Baja el archivo `.zip` de la [última versión](https://github.com/acha300/Archivum/releases/latest), extráelo y abre `Archivum.exe`. No hace falta instalar .NET.
+
 ## Compilar
 
 Necesitas Windows y el [SDK de .NET 8](https://dotnet.microsoft.com/download/dotnet/8.0).
