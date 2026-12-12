@@ -1,0 +1,47 @@
+﻿<Window x:Class="OrganizadorArchivos.FileDetailsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Width="520" SizeToContent="Height" WindowStartupLocation="CenterOwner" ResizeMode="NoResize"
+        ShowInTaskbar="False" FontFamily="Segoe UI" FontSize="13" Background="{DynamicResource WindowBg}">
+    <StackPanel Margin="20">
+        <TextBlock x:Name="HeaderText" FontSize="16" FontWeight="SemiBold"/>
+
+        <Border Background="{DynamicResource SidebarBg}" CornerRadius="6" Padding="10" Margin="0,10,0,0" MaxHeight="120">
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                <TextBlock x:Name="FilesText" TextWrapping="Wrap"/>
+            </ScrollViewer>
+        </Border>
+
+        <TextBlock Text="Año (carpeta donde se guardará)" FontWeight="SemiBold" Margin="0,16,0,6"/>
+        <ComboBox x:Name="YearCombo" Width="140" HorizontalAlignment="Left" Padding="8,5"/>
+
+        <TextBlock Text="Etiquetas" FontWeight="SemiBold" Margin="0,16,0,2"/>
+        <TextBlock x:Name="TagsHint" Foreground="{DynamicResource Muted}" FontSize="12" TextWrapping="Wrap"
+                   Margin="0,0,0,6" Visibility="Collapsed"/>
+        <ItemsControl x:Name="TagsList" ItemsPanel="{StaticResource WrapPanelTemplate}">
+            <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                    <ToggleButton Style="{StaticResource ChipToggle}"
+                                  IsChecked="{Binding IsChecked, Mode=TwoWay}"
+                                  IsEnabled="{Binding IsEnabled}"
+                                  ToolTip="{Binding Tip}"
+                                  Tag="{Binding FileTag.Brush}"
+                                  Content="{Binding FileTag.Name}"/>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <TextBlock x:Name="NoTagsText" Text="Todavía no tienes etiquetas. Escribe una abajo para crearla."
+                   Foreground="{DynamicResource Muted}" TextWrapping="Wrap"/>
+
+        <DockPanel Margin="0,8,0,0">
+            <Button DockPanel.Dock="Right" Content="Crear etiqueta" Margin="6,0,0,0" Click="AddTag_Click"/>
+            <TextBox x:Name="NewTagBox" Padding="6,5" MaxLength="30" PreviewKeyDown="NewTagBox_PreviewKeyDown"
+                     ToolTip="Nombre de la nueva etiqueta"/>
+        </DockPanel>
+
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,22,0,0">
+            <Button Content="Cancelar" IsCancel="True"/>
+            <Button x:Name="OkButton" Style="{StaticResource PrimaryButton}" IsDefault="True" Margin="4,0,0,0" Click="Ok_Click"/>
+        </StackPanel>
+    </StackPanel>
+</Window>

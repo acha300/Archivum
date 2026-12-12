@@ -1,0 +1,16 @@
+# Compilados
+bin/
+obj/
+/App/
+
+# Visual Studio
+.vs/
+*.user
+
+# Datos de la app (biblioteca, traslados y vistas previas)
+biblioteca.json
+.databaul-traslado.json
+cache/
+
+# Capturas de prueba
+/m-*.png

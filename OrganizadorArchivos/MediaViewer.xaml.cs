@@ -1,0 +1,456 @@
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using System.Windows.Threading;
+
+namespace OrganizadorArchivos;
+
+public enum MediaKind { Other, Image, Video, Audio, Blend, Paint, Pdf, Document, Model3D }
+
+/// <summary>Muestra una foto o reproduce un video. Se usa en la vista previa y en el visor grande.</summary>
+public partial class MediaViewer : UserControl
+{
+    static readonly HashSet<string> ImageExtensions = new(StringComparer.OrdinalIgnoreCase)
+        { ".jpg", ".jpeg", ".jfif", ".png", ".bmp", ".gif", ".tif", ".tiff", ".ico", ".webp", ".heic" };
+
+    static readonly HashSet<string> VideoExtensions = new(StringComparer.OrdinalIgnoreCase)
+        { ".mp4", ".m4v", ".mov", ".wmv", ".avi", ".mkv", ".webm", ".3gp", ".mpg", ".mpeg", ".mts" };
+
+    static readonly HashSet<string> AudioExtensions = new(StringComparer.OrdinalIgnoreCase)
+        { ".mp3", ".wav", ".wma", ".m4a", ".aac", ".flac", ".ogg", ".opus", ".mid", ".midi", ".aiff", ".aif" };
+
+    public static MediaKind GetKind(string path)
+    {
+        var ext = Path.GetExtension(path);
+        if (ImageExtensions.Contains(ext)) return MediaKind.Image;
+        if (VideoExtensions.Contains(ext)) return MediaKind.Video;
+        if (AudioExtensions.Contains(ext)) return MediaKind.Audio;
+        if (BlendFile.IsBlend(path)) return MediaKind.Blend;
+        if (PaintFile.IsPaint(path)) return MediaKind.Paint;
+        if (DocFile.IsPdf(path)) return MediaKind.Pdf;
+        if (DocFile.IsModel3D(path)) return MediaKind.Model3D;
+        if (DocFile.IsOffice(path)) return MediaKind.Document;
+        return MediaKind.Other;
+    }
+
+    /// <summary>Proyecto de Adobe Substance 3D Painter (.spp): se reconoce, pero no trae miniatura útil.</summary>
+    public static bool IsSubstance(string path) =>
+        Path.GetExtension(path).Equals(".spp", StringComparison.OrdinalIgnoreCase);
+
+    readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromMilliseconds(250) };
+    bool isPlaying;
+    bool isSeeking;
+    string? currentPath;
+
+    /// <summary>Archivo que se está mostrando ahora (null si ninguno).</summary>
+    public string? CurrentPath => currentPath;
+
+    public MediaViewer()
+    {
+        InitializeComponent();
+        timer.Tick += (_, _) => UpdateTime();
+    }
+
+    /// <summary>Ancho máximo al decodificar fotos (0 = tamaño original). Ahorra memoria en la vista previa.</summary>
+    public int DecodeWidth { get; set; }
+
+    /// <summary>Si es verdadero, los videos empiezan a reproducirse solos.</summary>
+    public bool AutoPlay { get; set; }
+
+    /// <summary>Muestra el archivo indicado (o nada si es null).</summary>
+    public void Show(string? path)
+    {
+        Release();
+        currentPath = path;
+        if (path == null) return;
+        DupFinder.PauseFor(2000); // que el análisis de duplicados no le quite el disco a la vista previa
+
+        switch (GetKind(path))
+        {
+            case MediaKind.Image:
+                try
+                {
+                    // Vista previa: reducida y guardada en la caché. Visor grande: la foto completa.
+                    var key = DecodeWidth > 0 ? PreviewCache.Key(path, DecodeWidth) : null;
+                    var img = PreviewCache.Get(key);
+                    if (img == null)
+                    {
+                        img = LoadImage(path, DecodeWidth);
+                        PreviewCache.Put(key, img);
+                    }
+                    ImageView.Source = img;
+                }
+                catch { MessageText.Text = "No se pudo mostrar esta imagen.\nPrueba abrirla con Windows."; }
+                break;
+
+            case MediaKind.Video:
+            case MediaKind.Audio:
+                // El audio usa el mismo reproductor; en vez de imagen se ve una nota musical
+                if (GetKind(path) == MediaKind.Audio) AudioPanel.Visibility = Visibility.Visible;
+                VideoControls.Visibility = Visibility.Visible;
+                VideoView.Source = new Uri(path);
+                VideoView.Play();
+                if (AutoPlay) SetPlaying(true);
+                else { VideoView.Pause(); SetPlaying(false); } // muestra el primer cuadro
+                timer.Start();
+                break;
+
+            case MediaKind.Blend:
+            case MediaKind.Model3D:
+                // Modelos 3D: sin vista previa, solo el ícono del tipo (no se lee el archivo).
+                // El modelo se ve con «Ver en 3D».
+                ModelIcon.Text = FileRow.IconFor(path);
+                ModelIconBack.Background = FileRow.IconBrushFor(path);
+                ModelName.Text = BlendFile.IsBlend(path) ? "Modelo de Blender" : DocFile.KindName(path) ?? "Modelo 3D";
+                ModelHint.Text = BlendFile.FindBlender() != null ? "Usa «Ver en 3D» para ver el modelo." : "Ábrelo con «Abrir».";
+                ModelPanel.Visibility = Visibility.Visible;
+                break;
+
+            case MediaKind.Paint:
+            {
+                // Dibujos de MediBang / Krita / Clip Studio: se leen en segundo plano
+                int max = DecodeWidth;
+                var key = max > 0 ? PreviewCache.Key(path, max) : null;
+                if (PreviewCache.Get(key) is { } cached) { ImageView.Source = cached; break; }
+                MessageText.Text = "Cargando dibujo...";
+                var hold = DupFinder.Hold();
+                Task.Run(() => PaintFile.Load(path, max)).ContinueWith(t =>
+                {
+                    hold.Dispose();
+                    if (t.IsCompletedSuccessfully) PreviewCache.Put(key, t.Result);
+                    if (currentPath != path) return; // ya se eligió otro archivo
+                    if (t.IsCompletedSuccessfully) { ImageView.Source = t.Result; MessageText.Text = ""; }
+                    else MessageText.Text = "No se pudo leer este dibujo.\nPrueba abrirlo con Windows.";
+                }, TaskScheduler.FromCurrentSynchronizationContext());
+                break;
+            }
+
+            case MediaKind.Pdf:
+                MessageText.Text = "Cargando PDF...";
+                LoadPdf(path);
+                break;
+
+            case MediaKind.Document:
+            {
+                // Word y Excel: el texto o las primeras filas; si no, la miniatura guardada en el archivo
+                // o la del Explorador de Windows (no abre ningún programa). Las miniaturas van a la caché.
+                int size = DecodeWidth > 0 ? DecodeWidth : 1024;
+                var key = PreviewCache.Key(path, size, "doc");
+                if (PreviewCache.Get(key) is { } cached) { ImageView.Source = cached; break; }
+                MessageText.Text = "Cargando vista previa...";
+                var hold = DupFinder.Hold();
+                Task.Run(() =>
+                {
+                    object? data = null;
+                    try { data = (object?)DocFile.ReadText(path) ?? DocFile.ReadTable(path); } catch { }
+                    return data ?? DocFile.LoadThumbnail(path, size);
+                }).ContinueWith(t =>
+                {
+                    hold.Dispose();
+                    var data = t.IsCompletedSuccessfully ? t.Result : null;
+                    if (data is BitmapSource thumb) PreviewCache.Put(key, thumb);
+                    if (currentPath != path) return;
+                    if (data is BitmapSource bmp) { ImageView.Source = bmp; MessageText.Text = ""; }
+                    else if (data is List<DocFile.Paragraph> ps) { DocHost.Content = BuildTextPage(ps); MessageText.Text = ""; }
+                    else if (data is List<string[]> rows) { DocHost.Content = BuildTable(rows); MessageText.Text = ""; }
+                    else MessageText.Text = $"{DocFile.KindName(path)}\n\nEste archivo no trae vista previa.\nÁbrelo con «Abrir».";
+                }, TaskScheduler.FromCurrentSynchronizationContext());
+                break;
+            }
+
+            default:
+                MessageText.Text = IsSubstance(path)
+                    ? "Proyecto de Substance 3D Painter.\n\nNo trae una vista previa del modelo.\nÁbrelo con «Abrir»."
+                    : "No hay vista previa para este tipo de archivo.";
+                break;
+        }
+    }
+
+    /// <summary>Detiene el video y libera el archivo (necesario antes de mover o borrar).</summary>
+    public void Release()
+    {
+        timer.Stop();
+        VideoView.Stop();
+        VideoView.Close();
+        VideoView.Source = null;
+        ImageView.Source = null;
+        MessageText.Text = "";
+        VideoControls.Visibility = Visibility.Collapsed;
+        AudioPanel.Visibility = Visibility.Collapsed;
+        ModelPanel.Visibility = Visibility.Collapsed;
+        PdfControls.Visibility = Visibility.Collapsed;
+        pdf = null;
+        DocHost.Content = null;
+        SeekSlider.Value = 0;
+        TimeText.Text = "0:00 / 0:00";
+        isPlaying = false;
+        currentPath = null;
+    }
+
+    public void TogglePlay()
+    {
+        if (VideoView.Source == null) return;
+        if (isPlaying) VideoView.Pause(); else VideoView.Play();
+        SetPlaying(!isPlaying);
+    }
+
+    void SetPlaying(bool playing)
+    {
+        isPlaying = playing;
+        PlayButton.Content = playing ? "❚❚" : "▶";
+    }
+
+    // ---------- Word y Excel ----------
+
+    static readonly Brush PageInk = new SolidColorBrush(Color.FromRgb(0x1F, 0x29, 0x37));
+    static readonly Brush GridLine = new SolidColorBrush(Color.FromRgb(0xE5, 0xE7, 0xEB));
+    static readonly Brush HeaderBg = new SolidColorBrush(Color.FromRgb(0xF3, 0xF4, 0xF6));
+
+    bool Small => DecodeWidth > 0; // vista previa (chica) o visor grande
+
+    /// <summary>Una «hoja» blanca con el texto del documento.</summary>
+    UIElement BuildTextPage(List<DocFile.Paragraph> ps)
+    {
+        double size = Small ? 11 : 15;
+        var stack = new StackPanel();
+        foreach (var p in ps)
+            stack.Children.Add(new TextBlock
+            {
+                Text = p.Text,
+                TextWrapping = TextWrapping.Wrap,
+                Foreground = PageInk,
+                FontSize = p.Heading ? size * 1.35 : size,
+                FontWeight = p.Heading ? FontWeights.SemiBold : FontWeights.Normal,
+                Margin = new Thickness(0, p.Heading ? size * 0.6 : 0, 0, size * 0.5),
+            });
+        return new ScrollViewer
+        {
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            Focusable = false,
+            Content = new Border
+            {
+                Background = Brushes.White,
+                CornerRadius = new CornerRadius(4),
+                Margin = new Thickness(Small ? 10 : 24),
+                Padding = Small ? new Thickness(18, 16, 18, 16) : new Thickness(56, 48, 56, 48),
+                MaxWidth = 820,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                Child = stack,
+            },
+        };
+    }
+
+    /// <summary>Las primeras filas de la hoja como una tabla (la primera fila como encabezado).</summary>
+    UIElement BuildTable(List<string[]> rows)
+    {
+        double size = Small ? 11 : 13;
+        int cols = rows.Max(r => r.Length);
+        var grid = new Grid { Background = Brushes.White };
+        for (int c = 0; c < cols; c++) grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        for (int r = 0; r < rows.Count; r++)
+        {
+            grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            for (int c = 0; c < cols; c++)
+            {
+                var text = c < rows[r].Length ? rows[r][c] : "";
+                var cell = new Border
+                {
+                    BorderBrush = GridLine,
+                    BorderThickness = new Thickness(0, 0, 1, 1),
+                    Background = r == 0 ? HeaderBg : Brushes.White,
+                    Padding = new Thickness(6, 3, 6, 3),
+                    Child = new TextBlock
+                    {
+                        Text = text,
+                        Foreground = PageInk,
+                        FontSize = size,
+                        FontWeight = r == 0 ? FontWeights.SemiBold : FontWeights.Normal,
+                        MaxWidth = Small ? 140 : 220,
+                        TextTrimming = TextTrimming.CharacterEllipsis,
+                        ToolTip = text.Length > 18 ? text : null,
+                    },
+                };
+                Grid.SetRow(cell, r);
+                Grid.SetColumn(cell, c);
+                grid.Children.Add(cell);
+            }
+        }
+        return new ScrollViewer
+        {
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
+            Focusable = false,
+            Content = new Border
+            {
+                Margin = new Thickness(Small ? 10 : 24),
+                BorderBrush = GridLine,
+                BorderThickness = new Thickness(1, 1, 0, 0),
+                HorizontalAlignment = HorizontalAlignment.Left,
+                VerticalAlignment = VerticalAlignment.Top,
+                Child = grid,
+            },
+        };
+    }
+
+    // ---------- PDF ----------
+
+    Windows.Data.Pdf.PdfDocument? pdf;
+    int pdfPage;
+
+    string? PdfKey(string path, int page) => DecodeWidth > 0 ? PreviewCache.Key(path, DecodeWidth, "pdf" + page) : null;
+
+    async void LoadPdf(string path)
+    {
+        // La primera página guardada se ve al instante; el PDF se abre igual para pasar de página
+        if (PreviewCache.Get(PdfKey(path, 0)) is { } first) { ImageView.Source = first; MessageText.Text = ""; }
+        using var hold = DupFinder.Hold();
+        try
+        {
+            var doc = await DocFile.OpenPdfAsync(path);
+            if (currentPath != path) return; // ya se eligió otro archivo
+            pdf = doc;
+            pdfPage = 0;
+            await ShowPdfPage(path);
+        }
+        catch
+        {
+            if (currentPath == path)
+                MessageText.Text = "No se pudo abrir este PDF.\n(Puede estar dañado o tener contraseña.)\nPrueba abrirlo con «Abrir».";
+        }
+    }
+
+    async Task ShowPdfPage(string path)
+    {
+        if (pdf == null) return;
+        var doc = pdf;
+        int page = pdfPage;
+        int width = DecodeWidth > 0 ? DecodeWidth : 1800;
+        var key = PdfKey(path, page);
+        BitmapSource? img = PreviewCache.Get(key);
+        if (img == null)
+        {
+            try { img = await DocFile.RenderPdfPageAsync(doc, page, width); }
+            catch { if (currentPath == path) MessageText.Text = "No se pudo mostrar esta página."; return; }
+            PreviewCache.Put(key, img);
+        }
+        if (currentPath != path || pdf != doc) return;
+        ImageView.Source = img;
+        MessageText.Text = "";
+        int count = (int)doc.PageCount;
+        PdfControls.Visibility = count > 1 ? Visibility.Visible : Visibility.Collapsed;
+        PageText.Text = $"Página {pdfPage + 1} de {count}";
+        PrevPageButton.IsEnabled = pdfPage > 0;
+        NextPageButton.IsEnabled = pdfPage < count - 1;
+    }
+
+    /// <summary>Pasa de página en un PDF (-1 anterior, +1 siguiente). Devuelve false si no es un PDF.</summary>
+    public bool MovePage(int delta)
+    {
+        if (pdf == null || currentPath == null) return false;
+        int n = Math.Clamp(pdfPage + delta, 0, (int)pdf.PageCount - 1);
+        if (n != pdfPage) { pdfPage = n; _ = ShowPdfPage(currentPath); }
+        return true;
+    }
+
+    void PrevPage_Click(object sender, RoutedEventArgs e) => MovePage(-1);
+    void NextPage_Click(object sender, RoutedEventArgs e) => MovePage(1);
+
+    void Surface_MouseWheel(object sender, MouseWheelEventArgs e)
+    {
+        if (pdf != null && MovePage(e.Delta < 0 ? 1 : -1)) e.Handled = true;
+    }
+
+    // ---------- Fotos ----------
+
+    static BitmapSource LoadImage(string path, int decodeWidth)
+    {
+        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+
+        var bmp = new BitmapImage();
+        bmp.BeginInit();
+        bmp.CacheOption = BitmapCacheOption.OnLoad; // lee todo y no deja el archivo bloqueado
+        bmp.StreamSource = stream;
+        if (decodeWidth > 0) bmp.DecodePixelWidth = decodeWidth;
+        bmp.EndInit();
+        bmp.Freeze();
+
+        // Las fotos de celular guardan la rotación en los datos EXIF
+        double angle = 0;
+        try
+        {
+            stream.Position = 0;
+            var frame = BitmapFrame.Create(stream, BitmapCreateOptions.DelayCreation, BitmapCacheOption.None);
+            if (frame.Metadata is BitmapMetadata md && md.GetQuery("/app1/ifd/{ushort=274}") is ushort orientation)
+                angle = orientation switch { 3 => 180, 6 => 90, 8 => 270, _ => 0 };
+        }
+        catch { /* sin datos EXIF */ }
+
+        if (angle == 0) return bmp;
+        var rotated = new TransformedBitmap(bmp, new RotateTransform(angle));
+        rotated.Freeze();
+        return rotated;
+    }
+
+    // ---------- Videos ----------
+
+    void VideoView_MediaOpened(object sender, RoutedEventArgs e)
+    {
+        SeekSlider.Maximum = VideoView.NaturalDuration.HasTimeSpan ? VideoView.NaturalDuration.TimeSpan.TotalSeconds : 0;
+        UpdateTime();
+    }
+
+    void VideoView_MediaEnded(object sender, RoutedEventArgs e)
+    {
+        VideoView.Pause();
+        VideoView.Position = TimeSpan.Zero;
+        SetPlaying(false);
+        UpdateTime();
+    }
+
+    void VideoView_MediaFailed(object sender, ExceptionRoutedEventArgs e)
+    {
+        var ext = currentPath != null ? Path.GetExtension(currentPath) : "";
+        bool audio = currentPath != null && GetKind(currentPath) == MediaKind.Audio;
+        Release();
+        MessageText.Text = $"No se puede reproducir este {(audio ? "audio" : "video")} ({ext}).\n" +
+                           "Puede que Windows no tenga el códec para este formato.\nPrueba abrirlo con Windows.";
+    }
+
+    void VideoView_MouseLeftButtonUp(object sender, MouseButtonEventArgs e) => TogglePlay();
+
+    void PlayButton_Click(object sender, RoutedEventArgs e) => TogglePlay();
+
+    void MuteButton_Click(object sender, RoutedEventArgs e)
+    {
+        VideoView.IsMuted = !VideoView.IsMuted;
+        MuteButton.Content = VideoView.IsMuted ? "🔇" : "🔊";
+    }
+
+    void SeekSlider_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e) => isSeeking = true;
+
+    void SeekSlider_PreviewMouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+    {
+        VideoView.Position = TimeSpan.FromSeconds(SeekSlider.Value);
+        isSeeking = false;
+    }
+
+    void SeekSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (isSeeking) TimeText.Text = $"{Format(TimeSpan.FromSeconds(SeekSlider.Value))} / {Format(TimeSpan.FromSeconds(SeekSlider.Maximum))}";
+    }
+
+    void UpdateTime()
+    {
+        if (isSeeking || VideoView.Source == null) return;
+        var pos = VideoView.Position;
+        SeekSlider.Value = Math.Min(pos.TotalSeconds, SeekSlider.Maximum);
+        TimeText.Text = $"{Format(pos)} / {Format(TimeSpan.FromSeconds(SeekSlider.Maximum))}";
+    }
+
+    static string Format(TimeSpan t) =>
+        t.TotalHours >= 1 ? t.ToString(@"h\:mm\:ss") : t.ToString(@"m\:ss");
+
+    void UserControl_Unloaded(object sender, RoutedEventArgs e) => Release();
+}

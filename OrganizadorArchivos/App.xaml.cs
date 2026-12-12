@@ -1,0 +1,14 @@
+﻿using System.Windows;
+using System.Windows.Threading;
+
+namespace OrganizadorArchivos;
+
+public partial class App : Application
+{
+    void App_DispatcherUnhandledException(object sender, DispatcherUnhandledExceptionEventArgs e)
+    {
+        AppDialog.Show("Ocurrió un error inesperado:\n\n" + e.Exception.Message,
+            "databaul", MessageBoxButton.OK, MessageBoxImage.Error);
+        e.Handled = true;
+    }
+}

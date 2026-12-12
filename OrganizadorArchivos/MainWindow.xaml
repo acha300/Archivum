@@ -1,0 +1,569 @@
+<Window x:Class="OrganizadorArchivos.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:OrganizadorArchivos"
+        Title="databaul" Height="740" Width="1360" MinWidth="1080" MinHeight="580"
+        WindowStartupLocation="CenterScreen" FontFamily="Segoe UI" FontSize="13" Background="{DynamicResource WindowBg}"
+        AllowDrop="True" PreviewDragOver="Window_PreviewDragOver" PreviewDrop="Window_PreviewDrop"
+        Closing="Window_Closing" MouseUp="Window_MouseUp" StateChanged="Window_StateChanged">
+    <!-- Sin la barra de título de Windows: el encabezado de la app hace de barra (se arrastra, doble clic maximiza) -->
+    <WindowChrome.WindowChrome>
+        <WindowChrome CaptionHeight="62" ResizeBorderThickness="6" CornerRadius="0"
+                      GlassFrameThickness="0,0,0,1" UseAeroCaptionButtons="False"/>
+    </WindowChrome.WindowChrome>
+    <Window.Resources>
+        <!-- Botones de minimizar / maximizar / cerrar -->
+        <Style x:Key="CaptionButton" TargetType="Button">
+            <Setter Property="Width" Value="46"/>
+            <Setter Property="Height" Value="32"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="Foreground" Value="{DynamicResource Text}"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="FontFamily" Value="Segoe MDL2 Assets"/>
+            <Setter Property="FontSize" Value="10"/>
+            <Setter Property="WindowChrome.IsHitTestVisibleInChrome" Value="True"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="bd" Background="{TemplateBinding Background}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="bd" Property="Background" Value="{DynamicResource Hover}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="CloseCaptionButton" TargetType="Button" BasedOn="{StaticResource CaptionButton}">
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="bd" Background="Transparent">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="bd" Property="Background" Value="#E81123"/>
+                                <Setter Property="Foreground" Value="White"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <!-- Etiquetas del panel derecho (clic para poner o quitar) -->
+        <!-- Etiqueta sugerida: borde punteado (todavía no está puesta) -->
+        <Style x:Key="SuggestChip" TargetType="Button">
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Margin" Value="0,0,6,0"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="Foreground" Value="{DynamicResource Text}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Grid x:Name="g">
+                            <Rectangle RadiusX="12" RadiusY="12" Fill="{DynamicResource Card}" StrokeThickness="1.5" StrokeDashArray="3 2"
+                                       Stroke="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}"/>
+                            <ContentPresenter Margin="10,4" VerticalAlignment="Center"/>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="g" Property="Opacity" Value="0.8"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <DataTemplate x:Key="QuickChipTemplate">
+            <ToggleButton Style="{StaticResource ChipToggle}"
+                          IsChecked="{Binding IsChecked, Mode=TwoWay}"
+                          IsEnabled="{Binding IsEnabled}"
+                          Tag="{Binding FileTag.Brush}"
+                          Content="{Binding FileTag.Name}"
+                          ToolTip="{Binding Tip}"
+                          Click="QuickTag_Click"/>
+        </DataTemplate>
+    </Window.Resources>
+    <Grid x:Name="RootGrid">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <!-- ===== Encabezado (también es la barra de la ventana) ===== -->
+        <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1">
+        <DockPanel>
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top">
+            <Button Style="{StaticResource CaptionButton}" Content="&#xE921;" Click="Minimize_Click" ToolTip="Minimizar"/>
+            <Button x:Name="MaxButton" Style="{StaticResource CaptionButton}" Content="&#xE922;" Click="Maximize_Click" ToolTip="Maximizar"/>
+            <Button Style="{StaticResource CloseCaptionButton}" Content="&#xE8BB;" Click="CloseWindow_Click" ToolTip="Cerrar"/>
+        </StackPanel>
+        <Border x:Name="HeaderBar" Padding="18,12,10,12">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center"
+                            WindowChrome.IsHitTestVisibleInChrome="True">
+                    <Button x:Name="NewButton" Click="NewItems_Click" ToolTip="Lo que todavía no tiene etiquetas o no se ha confirmado">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE7B8;" Style="{StaticResource Icon}"/>
+                            <TextBlock Text="Nuevos" VerticalAlignment="Center"/>
+                            <Border x:Name="NewBadge" Background="{DynamicResource Accent}" CornerRadius="9" MinWidth="18" Height="18"
+                                    Padding="5,0" Margin="8,0,0,0" Visibility="Collapsed">
+                                <TextBlock x:Name="NewBadgeText" Foreground="White" FontSize="11" FontWeight="SemiBold"
+                                           HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Border>
+                        </StackPanel>
+                    </Button>
+                    <Button x:Name="TagsButton" Click="ManageTags_Click" ToolTip="Ver y administrar las etiquetas">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE8EC;" Style="{StaticResource Icon}"/>
+                            <TextBlock Text="Etiquetas" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
+                    <Border Width="1" Margin="10,6" Background="{DynamicResource Line}"/>
+                    <Button Click="UploadFolder_Click" ToolTip="Subir una carpeta entera con todo lo que tiene">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE8F4;" Style="{StaticResource Icon}"/>
+                            <TextBlock Text="Subir carpeta" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
+                    <Button Style="{StaticResource PrimaryButton}" Click="Upload_Click" ToolTip="Subir uno o varios archivos">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE898;" Style="{StaticResource Icon}"/>
+                            <TextBlock Text="Subir archivos" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <!-- Logo -->
+                    <Border Width="38" Height="38" CornerRadius="9" Background="{DynamicResource Accent}" Margin="0,0,12,0">
+                        <TextBlock Text="&#xE7B8;" FontFamily="Segoe MDL2 Assets" FontSize="19" Foreground="White"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="databaul" FontSize="18" FontWeight="SemiBold"/>
+                        <TextBlock x:Name="RootText" Foreground="{DynamicResource Muted}" FontSize="12" TextTrimming="CharacterEllipsis"
+                                   MaxWidth="460"/>
+                    </StackPanel>
+                </StackPanel>
+            </DockPanel>
+        </Border>
+        </DockPanel>
+        </Border>
+
+        <Grid x:Name="BodyGrid" Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="232"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="340"/>
+            </Grid.ColumnDefinitions>
+
+            <!-- ===== Barra lateral: filtros ===== -->
+            <Border Background="{DynamicResource SidebarBg}" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,1,0">
+                <DockPanel>
+                    <!-- Ajustes (abajo a la izquierda) -->
+                    <Border DockPanel.Dock="Bottom" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="10,8">
+                        <Button x:Name="SettingsButton" Style="{StaticResource GhostButton}" HorizontalAlignment="Stretch"
+                                HorizontalContentAlignment="Left" Margin="0" Padding="10,7" Click="Settings_Click" ToolTip="Ajustes">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="&#xE713;" Style="{StaticResource Icon}" Margin="0,0,10,0"/>
+                                <TextBlock Text="Ajustes" VerticalAlignment="Center"/>
+                            </StackPanel>
+                            <Button.ContextMenu>
+                                <ContextMenu x:Name="SettingsMenu" Placement="Top">
+                                    <MenuItem x:Name="DarkModeItem" Header="Modo oscuro" IsCheckable="True" Click="DarkMode_Click"><MenuItem.Icon><TextBlock Style="{StaticResource MenuGlyph}" Text="&#xE708;"/></MenuItem.Icon></MenuItem>
+                                    <MenuItem x:Name="SuggestItem" Header="Etiquetas sugeridas por tipo de archivo" IsCheckable="True"
+                                              Click="SuggestItem_Click"
+                                              ToolTip="En la vista previa, propone un par de etiquetas según la extensión (solo se ponen con un clic)"><MenuItem.Icon><TextBlock Style="{StaticResource MenuGlyph}" Text="&#xE8EC;"/></MenuItem.Icon></MenuItem>
+                                    <Separator/>
+                                    <MenuItem Header="Cambiar carpeta principal..." Click="ChangeFolder_Click"><MenuItem.Icon><TextBlock Style="{StaticResource MenuGlyph}" Text="&#xE8B7;"/></MenuItem.Icon></MenuItem>
+                                    <MenuItem Header="Mover o copiar la carpeta principal..." Click="MoveRoot_Click"><MenuItem.Icon><TextBlock Style="{StaticResource MenuGlyph}" Text="&#xE8DE;"/></MenuItem.Icon></MenuItem>
+                                </ContextMenu>
+                            </Button.ContextMenu>
+                        </Button>
+                    </Border>
+                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                        <StackPanel Margin="14,16,14,14">
+                            <TextBlock Text="AÑO" Style="{StaticResource SectionTitle}"/>
+                            <ListBox x:Name="YearList" DisplayMemberPath="Label" Background="Transparent" BorderThickness="0"
+                                     SelectionChanged="Filter_Changed">
+                                <ListBox.ItemContainerStyle>
+                                    <Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
+                                        <Setter Property="Padding" Value="10,7"/>
+                                        <Setter Property="Margin" Value="0,0,0,2"/>
+                                        <Setter Property="Cursor" Value="Hand"/>
+                                    </Style>
+                                </ListBox.ItemContainerStyle>
+                            </ListBox>
+                            <Button Style="{StaticResource GhostButton}" HorizontalAlignment="Left" Margin="0,4,0,0" Padding="10,5"
+                                    Foreground="{DynamicResource Muted}" Click="AddYear_Click">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="&#xE710;" Style="{StaticResource Icon}" FontSize="11"/>
+                                    <TextBlock Text="Agregar año" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </Button>
+
+                            <!-- Vista de favoritos (etiqueta base «Favorito») -->
+                            <Button x:Name="FavoritesButton" Style="{StaticResource GhostButton}" HorizontalAlignment="Stretch"
+                                    HorizontalContentAlignment="Stretch" Margin="0,16,0,0" Padding="10,7"
+                                    Click="Favorites_Click" ToolTip="Ver solo los archivos favoritos">
+                                <DockPanel>
+                                    <Border DockPanel.Dock="Right" CornerRadius="9" MinWidth="22" Height="18" Padding="6,0"
+                                            Background="{DynamicResource Hover}" VerticalAlignment="Center">
+                                        <TextBlock x:Name="FavoritesCount" FontSize="11" Text="0"
+                                                   HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    </Border>
+                                    <TextBlock Text="&#xE735;" FontFamily="Segoe MDL2 Assets" FontSize="13" Foreground="#C8A44D"
+                                               Margin="0,0,10,0" VerticalAlignment="Center"/>
+                                    <TextBlock Text="Favoritos" VerticalAlignment="Center"/>
+                                </DockPanel>
+                            </Button>
+
+                            <!-- Panel de duplicados -->
+                            <Button x:Name="DupsButton" Style="{StaticResource GhostButton}" HorizontalAlignment="Stretch"
+                                    HorizontalContentAlignment="Stretch" Margin="0,2,0,0" Padding="10,7"
+                                    Click="Dups_Click" ToolTip="Buscar archivos repetidos e imágenes parecidas">
+                                <DockPanel>
+                                    <Border x:Name="DupsBadge" DockPanel.Dock="Right" CornerRadius="9" MinWidth="22" Height="18" Padding="6,0"
+                                            Background="{DynamicResource Hover}" VerticalAlignment="Center" Visibility="Collapsed">
+                                        <TextBlock x:Name="DupsCount" FontSize="11" Text="0"
+                                                   HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    </Border>
+                                    <TextBlock Text="&#xE8C8;" FontFamily="Segoe MDL2 Assets" FontSize="13" Foreground="{DynamicResource Muted}"
+                                               Margin="0,0,10,0" VerticalAlignment="Center"/>
+                                    <TextBlock Text="Duplicados" VerticalAlignment="Center"/>
+                                </DockPanel>
+                            </Button>
+
+                            <DockPanel Margin="0,22,0,8">
+                                <Button DockPanel.Dock="Right" Style="{StaticResource GhostButton}" Padding="6,2" Margin="0"
+                                        FontSize="11" Foreground="{DynamicResource Accent}" Content="Limpiar"
+                                        Click="ClearFilters_Click" ToolTip="Quitar los filtros y la búsqueda"/>
+                                <TextBlock Text="ETIQUETAS" Style="{StaticResource SectionTitle}" Margin="0" VerticalAlignment="Center"/>
+                            </DockPanel>
+                            <ItemsControl x:Name="TagFilterList" ItemsPanel="{StaticResource WrapPanelTemplate}"
+                                          AllowDrop="True" DragOver="TagDrop_DragOver" DragLeave="TagDrop_DragLeave" Drop="TagDrop_Drop">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <ToggleButton Style="{StaticResource ChipToggle}"
+                                                      IsChecked="{Binding IsChecked, Mode=TwoWay}"
+                                                      Tag="{Binding FileTag.Brush}"
+                                                      Content="{Binding FileTag.Name}"
+                                                      Click="TagFilter_Click"/>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <TextBlock x:Name="NoTagsText" Text="Aún no hay etiquetas. Créalas con el botón «Etiquetas» o al subir un archivo."
+                                       TextWrapping="Wrap" Foreground="{DynamicResource Muted}" FontSize="12"/>
+                            <TextBlock Text="Marca etiquetas para ver solo lo que las tiene todas."
+                                       TextWrapping="Wrap" Foreground="{DynamicResource Muted}" FontSize="11" Margin="0,4,0,0"/>
+                            <CheckBox x:Name="IncludeArchivedBox" Content="Incluir archivados" Margin="0,12,0,0"
+                                      Foreground="{DynamicResource Text}" Click="IncludeArchived_Click" Cursor="Hand"
+                                      ToolTip="Mostrar también los archivos archivados (archivar solo oculta dentro de la app; no protege nada)"/>
+
+                            <!-- Disco donde está la carpeta, al estilo de "Este equipo" de Windows -->
+                            <TextBlock Text="DISCO" Style="{StaticResource SectionTitle}" Margin="0,24,0,8"/>
+                            <Border x:Name="DrivePanel" Background="{DynamicResource Card}" BorderBrush="{DynamicResource Line}" BorderThickness="1"
+                                    CornerRadius="8" Padding="12,10" Visibility="Collapsed">
+                                <StackPanel>
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xEDA2;" FontSize="16"
+                                                   Foreground="{DynamicResource Muted}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                        <TextBlock x:Name="DriveName" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                    <ProgressBar x:Name="DriveBar" Style="{StaticResource SlimBar}" Margin="0,9,0,7" Maximum="100" Foreground="#26A0DA"/>
+                                    <TextBlock x:Name="DriveText" Foreground="{DynamicResource Muted}" FontSize="12" TextWrapping="Wrap"/>
+                                    <TextBlock x:Name="ArchivedText" Foreground="{DynamicResource Muted}" FontSize="12" TextWrapping="Wrap"
+                                               Margin="0,4,0,0" Visibility="Collapsed"/>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                    </ScrollViewer>
+                </DockPanel>
+            </Border>
+
+            <!-- ===== Panel de etiquetas (en lugar de la lista de archivos) ===== -->
+            <local:TagsPanel x:Name="TagsView" Grid.Column="1" Margin="18,16" Visibility="Collapsed"/>
+
+            <!-- ===== Panel de duplicados ===== -->
+            <local:DupsPanel x:Name="DupsView" Grid.Column="1" Margin="18,16" Visibility="Collapsed"/>
+
+            <!-- ===== Contenido ===== -->
+            <Grid x:Name="FilesView" Grid.Column="1" Margin="18,16">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
+
+                <!-- Buscador -->
+                <Grid>
+                    <TextBox x:Name="SearchBox" Padding="34,8,10,8" TextChanged="Search_TextChanged"/>
+                    <TextBlock Text="&#xE721;" FontFamily="Segoe MDL2 Assets" FontSize="13" Margin="12,0,0,0"
+                               VerticalAlignment="Center" Foreground="{DynamicResource Muted}" IsHitTestVisible="False"/>
+                    <TextBlock x:Name="SearchHint" Text="Buscar por nombre, etiqueta o nota..." Margin="37,0,0,0"
+                               VerticalAlignment="Center" Foreground="{DynamicResource Muted}" IsHitTestVisible="False"/>
+                </Grid>
+
+                <!-- Ruta actual (como la barra de direcciones del Explorador) -->
+                <DockPanel Grid.Row="1" Margin="0,12,0,0">
+                    <Button x:Name="BackButton" DockPanel.Dock="Left" Style="{StaticResource GhostButton}" Content="&#xE72B;"
+                            FontFamily="Segoe MDL2 Assets" Padding="8,6" Margin="0,0,6,0" ToolTip="Subir un nivel (Retroceso)" Click="Back_Click"/>
+                    <ItemsControl x:Name="Breadcrumb" VerticalAlignment="Center">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="&#xE76C;" FontFamily="Segoe MDL2 Assets" FontSize="9" Margin="4,0"
+                                               Foreground="{DynamicResource Muted}" VerticalAlignment="Center"
+                                               Visibility="{Binding SeparatorVisibility}"/>
+                                    <Button Content="{Binding Label}" Click="Crumb_Click" Style="{StaticResource GhostButton}"
+                                            Margin="0" Padding="6,3" FontWeight="{Binding Weight}"/>
+                                </StackPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </DockPanel>
+
+                <!-- Lista de archivos (en una tarjeta) -->
+                <Border Grid.Row="2" Margin="0,10,0,0" Background="{DynamicResource Card}" BorderBrush="{DynamicResource Line}"
+                        BorderThickness="1" CornerRadius="8" Padding="0,2,0,0">
+                    <Grid>
+                        <ListView x:Name="FileList" SelectionMode="Extended" BorderThickness="0"
+                                  MouseDoubleClick="FileList_MouseDoubleClick" KeyDown="FileList_KeyDown"
+                                  SelectionChanged="FileList_SelectionChanged" SizeChanged="FileList_SizeChanged"
+                                  PreviewMouseLeftButtonDown="FileList_PreviewMouseLeftButtonDown"
+                                  PreviewMouseMove="FileList_PreviewMouseMove"
+                                  PreviewMouseLeftButtonUp="FileList_PreviewMouseLeftButtonUp">
+                            <ListView.ContextMenu>
+                                <ContextMenu Opened="ListMenu_Opened">
+                                    <MenuItem Header="Abrir / Ver" Click="ViewLarge_Click" FontWeight="SemiBold"><MenuItem.Icon><TextBlock Style="{StaticResource MenuGlyph}" Text="&#xE8A7;"/></MenuItem.Icon></MenuItem>
+                                    <MenuItem Header="Cambiar nombre..." InputGestureText="F2" Click="Rename_Click"><MenuItem.Icon><TextBlock Style="{StaticResource MenuGlyph}" Text="&#xE8AC;"/></MenuItem.Icon></MenuItem>
+                                    <MenuItem x:Name="TagsMenu" Header="Etiquetar"><MenuItem.Icon><TextBlock Style="{StaticResource MenuGlyph}" Text="&#xE8EC;"/></MenuItem.Icon></MenuItem>
+                                    <Separator/>
+                                    <MenuItem Header="Abrir con Windows" Click="Open_Click"><MenuItem.Icon><TextBlock Style="{StaticResource MenuGlyph}" Text="&#xE8E5;"/></MenuItem.Icon></MenuItem>
+                                    <MenuItem Header="Mostrar en la carpeta" Click="ShowInFolder_Click"><MenuItem.Icon><TextBlock Style="{StaticResource MenuGlyph}" Text="&#xED25;"/></MenuItem.Icon></MenuItem>
+                                    <MenuItem Header="Editar año y etiquetas..." Click="Edit_Click"><MenuItem.Icon><TextBlock Style="{StaticResource MenuGlyph}" Text="&#xE70F;"/></MenuItem.Icon></MenuItem>
+                                    <Separator/>
+                                    <MenuItem x:Name="ArchiveMenuItem" Header="Archivar" Click="Archive_Click"><MenuItem.Icon><TextBlock Style="{StaticResource MenuGlyph}" Text="&#xE7B8;"/></MenuItem.Icon></MenuItem>
+                                    <MenuItem Header="Enviar a la papelera" Click="Delete_Click" Foreground="{DynamicResource Danger}"><MenuItem.Icon><TextBlock Style="{StaticResource MenuGlyph}" Text="&#xE74D;" Foreground="{DynamicResource Danger}"/></MenuItem.Icon></MenuItem>
+                                </ContextMenu>
+                            </ListView.ContextMenu>
+                            <ListView.ItemContainerStyle>
+                                <Style TargetType="ListViewItem" BasedOn="{StaticResource {x:Type ListViewItem}}">
+                                    <Setter Property="Padding" Value="4,5"/>
+                                    <Setter Property="MinHeight" Value="36"/>
+                                    <Setter Property="VerticalContentAlignment" Value="Center"/>
+                                    <Style.Triggers>
+                                        <!-- Archivados (solo se ven con «Incluir archivados»): más tenues -->
+                                        <DataTrigger Binding="{Binding IsArchived}" Value="True">
+                                            <Setter Property="Opacity" Value="0.55"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </ListView.ItemContainerStyle>
+                            <ListView.View>
+                                <GridView>
+                                    <GridViewColumn x:Name="ColName" Header="Nombre" Width="220">
+                                        <GridViewColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <DockPanel>
+                                                    <TextBlock Text="{Binding Icon}" FontFamily="Segoe MDL2 Assets" FontSize="16"
+                                                               Foreground="{Binding IconBrush}" VerticalAlignment="Center" Margin="2,0,10,0"/>
+                                                    <TextBlock DockPanel.Dock="Right" Text="&#xE7B8;" FontFamily="Segoe MDL2 Assets" FontSize="12"
+                                                               Foreground="{DynamicResource Muted}" Margin="6,0,0,0" VerticalAlignment="Center"
+                                                               Visibility="{Binding ArchivedVisibility}" ToolTip="Archivado"/>
+                                                    <TextBlock DockPanel.Dock="Right" Text="&#xE70B;" FontFamily="Segoe MDL2 Assets" FontSize="12"
+                                                               Foreground="{DynamicResource Muted}" Margin="6,0,4,0" VerticalAlignment="Center"
+                                                               Visibility="{Binding NoteVisibility}" ToolTip="{Binding Note}"/>
+                                                    <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                                                </DockPanel>
+                                            </DataTemplate>
+                                        </GridViewColumn.CellTemplate>
+                                    </GridViewColumn>
+                                    <GridViewColumn x:Name="ColFolder" Header="Carpeta" Width="100">
+                                        <GridViewColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <TextBlock Text="{Binding Folder}" Foreground="{DynamicResource Muted}" TextTrimming="CharacterEllipsis"/>
+                                            </DataTemplate>
+                                        </GridViewColumn.CellTemplate>
+                                    </GridViewColumn>
+                                    <GridViewColumn x:Name="ColYear" Header="Año" Width="50">
+                                        <GridViewColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <TextBlock Text="{Binding Year}" Foreground="{DynamicResource Muted}"/>
+                                            </DataTemplate>
+                                        </GridViewColumn.CellTemplate>
+                                    </GridViewColumn>
+                                    <GridViewColumn x:Name="ColTags" Header="Etiquetas" Width="150">
+                                        <GridViewColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <!-- Con nombre si caben en una línea; si no, círculos de colores -->
+                                                <local:TagStrip Tags="{Binding Tags}"/>
+                                            </DataTemplate>
+                                        </GridViewColumn.CellTemplate>
+                                    </GridViewColumn>
+                                    <GridViewColumn x:Name="ColDate" Header="Agregado" Width="120">
+                                        <GridViewColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <TextBlock Text="{Binding DateText}" Foreground="{DynamicResource Muted}"/>
+                                            </DataTemplate>
+                                        </GridViewColumn.CellTemplate>
+                                    </GridViewColumn>
+                                    <GridViewColumn x:Name="ColSize" Header="Tamaño" Width="76">
+                                        <GridViewColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <TextBlock Text="{Binding SizeText}" Foreground="{DynamicResource Muted}"/>
+                                            </DataTemplate>
+                                        </GridViewColumn.CellTemplate>
+                                    </GridViewColumn>
+                                </GridView>
+                            </ListView.View>
+                        </ListView>
+
+                        <!-- Lista vacía -->
+                        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False"
+                                    Visibility="{Binding Visibility, ElementName=EmptyText}">
+                            <TextBlock Text="&#xED25;" FontFamily="Segoe MDL2 Assets" FontSize="40" HorizontalAlignment="Center"
+                                       Foreground="{DynamicResource Line}" Margin="0,0,0,12"/>
+                            <TextBlock x:Name="EmptyText" TextAlignment="Center" HorizontalAlignment="Center" TextWrapping="Wrap" MaxWidth="380"
+                                       Foreground="{DynamicResource Muted}"
+                                       Text="No hay archivos aquí.&#10;Arrastra archivos o carpetas a esta ventana, o usa los botones «Subir»."/>
+                        </StackPanel>
+                    </Grid>
+                </Border>
+            </Grid>
+
+            <!-- ===== Vista previa ===== -->
+            <Border Grid.Column="2" BorderBrush="{DynamicResource Line}" BorderThickness="1,0,0,0" Padding="16,16">
+                <DockPanel>
+                    <TextBlock DockPanel.Dock="Top" Text="VISTA PREVIA" Style="{StaticResource SectionTitle}"/>
+                    <StackPanel x:Name="PreviewInfo" DockPanel.Dock="Bottom" Margin="0,14,0,0" Visibility="Collapsed">
+                        <TextBlock x:Name="PreviewName" FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                        <TextBlock x:Name="PreviewDetails" Foreground="{DynamicResource Muted}" FontSize="12" Margin="0,3,0,0"/>
+
+                        <!-- Etiquetas con un clic: marcar = poner, desmarcar = quitar -->
+                        <Border Height="1" Background="{DynamicResource Line}" Margin="0,12,0,10"/>
+                        <TextBlock x:Name="QuickTagsTitle" Margin="0,0,0,8" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource Muted}"
+                                   Text="ETIQUETAS · clic para poner o quitar"/>
+                        <ItemsControl x:Name="QuickTags" ItemsPanel="{StaticResource WrapPanelTemplate}"
+                                      AllowDrop="True" DragOver="TagDrop_DragOver" DragLeave="TagDrop_DragLeave" Drop="TagDrop_Drop"
+                                      ItemTemplate="{StaticResource QuickChipTemplate}"/>
+                        <Grid Margin="0,2,0,0">
+                            <TextBox x:Name="QuickNewTag" Padding="8,6" MaxLength="30" KeyDown="QuickNewTag_KeyDown"
+                                     TextChanged="QuickNewTag_TextChanged"/>
+                            <TextBlock x:Name="QuickNewTagHint" Text="+ Nueva etiqueta (escribe y pulsa Enter)" Margin="11,0,0,0"
+                                       VerticalAlignment="Center" Foreground="{DynamicResource Muted}" IsHitTestVisible="False"/>
+                        </Grid>
+                        <!-- Sugeridas según el tipo de archivo (solo se ponen con un clic; alto fijo para que nada se mueva) -->
+                        <StackPanel x:Name="SuggestPanel" Margin="0,10,0,0" Visibility="Collapsed">
+                            <TextBlock Text="SUGERIDAS · clic para ponerla" FontSize="11" FontWeight="Bold"
+                                       Foreground="{DynamicResource Muted}" Margin="0,0,0,6"/>
+                            <Grid Height="28" ClipToBounds="True">
+                                <ItemsControl x:Name="SuggestTags">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Button Style="{StaticResource SuggestChip}" Tag="{Binding Brush}" ToolTip="{Binding Tip}"
+                                                    Content="{Binding Label}" Click="SuggestTag_Click"
+                                                    AutomationProperties.Name="{Binding Label}"/>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <TextBlock x:Name="SuggestDone" Text="✓ Ya tiene las etiquetas sugeridas" FontSize="12"
+                                           Foreground="{DynamicResource Muted}" VerticalAlignment="Center" Visibility="Collapsed"/>
+                            </Grid>
+                        </StackPanel>
+                        <!-- Nota corta (solo archivos) -->
+                        <StackPanel x:Name="NotePanel" Margin="0,12,0,0" Visibility="Collapsed">
+                            <DockPanel Margin="0,0,0,6">
+                                <TextBlock x:Name="NoteCount" DockPanel.Dock="Right" FontSize="11" Foreground="{DynamicResource Muted}"/>
+                                <TextBlock Text="NOTA" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource Muted}"/>
+                            </DockPanel>
+                            <Grid>
+                                <TextBox x:Name="NoteBox" Padding="8,6" MaxLength="300" TextWrapping="Wrap" AcceptsReturn="False"
+                                         MaxHeight="92" VerticalScrollBarVisibility="Auto"
+                                         TextChanged="NoteBox_TextChanged" LostKeyboardFocus="NoteBox_LostFocus" KeyDown="NoteBox_KeyDown"
+                                         ToolTip="Se guarda al pulsar Enter o al salir del cuadro. Esc deshace."/>
+                                <TextBlock x:Name="NoteHint" Text="Escribe una nota corta sobre este archivo..." Margin="11,6,0,0"
+                                           VerticalAlignment="Top" Foreground="{DynamicResource Muted}" IsHitTestVisible="False"/>
+                            </Grid>
+                        </StackPanel>
+                        <!-- Confirmar: saca de «Nuevos» lo seleccionado (solo sale si está en «Nuevos») -->
+                        <StackPanel x:Name="ConfirmPanel" Margin="0,10,0,0" Visibility="Collapsed">
+                            <Button x:Name="ConfirmButton" Content="✓  Confirmar" Style="{StaticResource PrimaryButton}"
+                                    HorizontalAlignment="Stretch" Padding="10,8" Margin="0" FontWeight="SemiBold"
+                                    Background="#16A34A" BorderBrush="#16A34A"
+                                    Click="Confirm_Click" ToolTip="Ctrl+Enter"/>
+                            <TextBlock x:Name="ConfirmHint" FontSize="11" Foreground="{DynamicResource Muted}"
+                                       TextTrimming="CharacterEllipsis" Margin="0,4,0,0"/>
+                        </StackPanel>
+
+                        <!-- Acciones -->
+                        <Border Height="1" Background="{DynamicResource Line}" Margin="0,12,0,10"/>
+                        <Button x:Name="ViewLargeButton" Content="Ver en grande" Style="{StaticResource PrimaryButton}"
+                                HorizontalAlignment="Stretch" Padding="10,8" Margin="0,0,0,6" Click="ViewLarge_Click"/>
+                        <UniformGrid Columns="4">
+                            <Button Margin="0,0,3,0" Padding="4,7" Click="Open_Click" ToolTip="Abrir con el programa de Windows">
+                                <StackPanel>
+                                    <TextBlock Text="&#xE8E5;" FontFamily="Segoe MDL2 Assets" FontSize="15" HorizontalAlignment="Center"/>
+                                    <TextBlock Text="Abrir" FontSize="12" HorizontalAlignment="Center" Margin="0,3,0,0"/>
+                                </StackPanel>
+                            </Button>
+                            <Button x:Name="RenameButton" Margin="3,0" Padding="4,7" Click="Rename_Click" ToolTip="Cambiar nombre (F2)">
+                                <StackPanel>
+                                    <TextBlock Text="&#xE8AC;" FontFamily="Segoe MDL2 Assets" FontSize="15" HorizontalAlignment="Center"/>
+                                    <TextBlock Text="Renombrar" FontSize="12" HorizontalAlignment="Center" Margin="0,3,0,0"/>
+                                </StackPanel>
+                            </Button>
+                            <Button Margin="3,0" Padding="4,7" Click="Edit_Click" ToolTip="Cambiar año y etiquetas">
+                                <StackPanel>
+                                    <TextBlock Text="&#xE787;" FontFamily="Segoe MDL2 Assets" FontSize="15" HorizontalAlignment="Center"/>
+                                    <TextBlock Text="Editar" FontSize="12" HorizontalAlignment="Center" Margin="0,3,0,0"/>
+                                </StackPanel>
+                            </Button>
+                            <Button x:Name="ArchiveButton" Margin="3,0,0,0" Padding="4,7" Click="Archive_Click">
+                                <StackPanel>
+                                    <TextBlock Text="&#xE7B8;" FontFamily="Segoe MDL2 Assets" FontSize="15" HorizontalAlignment="Center"/>
+                                    <TextBlock x:Name="ArchiveButtonText" Text="Archivar" FontSize="12" HorizontalAlignment="Center" Margin="0,3,0,0"/>
+                                </StackPanel>
+                            </Button>
+                        </UniformGrid>
+                    </StackPanel>
+                    <!-- Imagen con esquinas redondeadas -->
+                    <Border x:Name="PreviewHost" CornerRadius="10" SizeChanged="PreviewHost_SizeChanged">
+                        <Grid>
+                            <local:MediaViewer x:Name="Preview" DecodeWidth="900" AutoPlay="False"/>
+                            <Border x:Name="PreviewPlaceholder" Background="{DynamicResource SidebarBg}">
+                                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Margin="16">
+                                    <TextBlock Text="&#xEB9F;" FontFamily="Segoe MDL2 Assets" FontSize="36" HorizontalAlignment="Center"
+                                               Foreground="{DynamicResource Line}" Margin="0,0,0,10"/>
+                                    <TextBlock x:Name="PreviewPlaceholderText" Text="Selecciona un archivo para verlo aquí."
+                                               Foreground="{DynamicResource Muted}" TextWrapping="Wrap" TextAlignment="Center"/>
+                                </StackPanel>
+                            </Border>
+                        </Grid>
+                    </Border>
+                </DockPanel>
+            </Border>
+        </Grid>
+
+        <!-- ===== Barra de estado ===== -->
+        <Border Grid.Row="2" Background="{DynamicResource SidebarBg}" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="18,6">
+            <DockPanel>
+                <ProgressBar x:Name="CopyProgress" DockPanel.Dock="Right" Width="260" Style="{StaticResource SlimBar}"
+                             VerticalAlignment="Center" Visibility="Collapsed" Foreground="{DynamicResource Accent}"/>
+                <TextBlock x:Name="StatusText" Foreground="{DynamicResource Muted}" FontSize="12" TextTrimming="CharacterEllipsis"
+                           Margin="0,0,12,0"/>
+            </DockPanel>
+        </Border>
+    </Grid>
+</Window>
