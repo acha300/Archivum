@@ -149,7 +149,7 @@
                         </Canvas>
                     </Viewbox>
                     <StackPanel VerticalAlignment="Center">
-                        <TextBlock Text="Archivum" FontSize="18" FontWeight="SemiBold"/>
+                        <TextBlock Text="Archivum" FontFamily="Candara" FontSize="21" FontWeight="Bold"/>
                         <TextBlock x:Name="RootText" Foreground="{DynamicResource Muted}" FontSize="12" TextTrimming="CharacterEllipsis"
                                    MaxWidth="460"/>
                     </StackPanel>
