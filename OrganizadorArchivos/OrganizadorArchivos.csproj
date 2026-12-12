@@ -7,9 +7,9 @@
     <UseWPF>true</UseWPF>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <AssemblyName>databaul</AssemblyName>
+    <AssemblyName>Archivum</AssemblyName>
     <RootNamespace>OrganizadorArchivos</RootNamespace>
-    <Product>databaul</Product>
+    <Product>Archivum</Product>
   </PropertyGroup>
 
   <ItemGroup>

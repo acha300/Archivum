@@ -8,7 +8,7 @@ public partial class App : Application
     void App_DispatcherUnhandledException(object sender, DispatcherUnhandledExceptionEventArgs e)
     {
         AppDialog.Show("Ocurrió un error inesperado:\n\n" + e.Exception.Message,
-            "databaul", MessageBoxButton.OK, MessageBoxImage.Error);
+            "Archivum", MessageBoxButton.OK, MessageBoxImage.Error);
         e.Handled = true;
     }
 }

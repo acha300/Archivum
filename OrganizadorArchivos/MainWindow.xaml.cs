@@ -116,7 +116,7 @@ public partial class MainWindow : Window
             AppDialog.Show(this,
                 "¡Bienvenido!\n\nElige la carpeta donde se guardarán tus archivos.\n" +
                 $"Dentro se creará la carpeta «{LibraryService.ProjectFolderName}» con las carpetas 2025 y 2026.",
-                "databaul", MessageBoxButton.OK, MessageBoxImage.Information);
+                "Archivum", MessageBoxButton.OK, MessageBoxImage.Information);
             root = PickFolder();
             if (root == null) { Close(); return; }
         }
@@ -507,7 +507,7 @@ public partial class MainWindow : Window
             {
                 // Que nadie confíe en archivar para proteger algo
                 if (AppDialog.Show(this,
-                        "Archivar oculta los archivos solo dentro de databaul: no los mueve, no los borra y no los protege.\n\n" +
+                        "Archivar oculta los archivos solo dentro de Archivum: no los mueve, no los borra y no los protege.\n\n" +
                         "Cualquier persona con acceso a la carpeta puede verlos en el Explorador de Windows.\n\n" +
                         "Para volver a verlos aquí, marca «Incluir archivados» en la barra de la izquierda.",
                         "Archivar", MessageBoxButton.OKCancel, MessageBoxImage.Information, "Archivar", "Cancelar") != MessageBoxResult.OK)
@@ -1904,6 +1904,6 @@ public partial class MainWindow : Window
     }
 
     void ShowError(string message, Exception ex) =>
-        AppDialog.Show(this, $"{message}\n\n{ex.Message}", "databaul",
+        AppDialog.Show(this, $"{message}\n\n{ex.Message}", "Archivum",
             MessageBoxButton.OK, MessageBoxImage.Error);
 }

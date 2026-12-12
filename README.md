@@ -1,4 +1,4 @@
-# databaul
+# Archivum
 
 Organizador de archivos para Windows, hecho con C# y WPF (.NET 8). Guarda los archivos por año y permite encontrarlos con etiquetas, notas y búsqueda.
 
@@ -20,4 +20,4 @@ Necesitas Windows y el [SDK de .NET 8](https://dotnet.microsoft.com/download/dot
 dotnet publish OrganizadorArchivos -c Release -o App
 ```
 
-El programa queda en `App/databaul.exe`.
+El programa queda en `App/Archivum.exe`.

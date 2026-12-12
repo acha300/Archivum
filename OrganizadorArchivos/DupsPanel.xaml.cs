@@ -327,7 +327,7 @@ public partial class DupsPanel : UserControl
         try { svc.Save(); }
         catch (Exception ex)
         {
-            AppDialog.Show(Window.GetWindow(this), $"No se pudieron guardar los cambios.\n\n{ex.Message}", "databaul",
+            AppDialog.Show(Window.GetWindow(this), $"No se pudieron guardar los cambios.\n\n{ex.Message}", "Archivum",
                 MessageBoxButton.OK, MessageBoxImage.Error);
         }
     }
@@ -354,7 +354,7 @@ public partial class DupsPanel : UserControl
         try { Process.Start(new ProcessStartInfo(path) { UseShellExecute = true }); }
         catch (Exception ex)
         {
-            AppDialog.Show(Window.GetWindow(this), $"No se pudo abrir el archivo.\n\n{ex.Message}", "databaul",
+            AppDialog.Show(Window.GetWindow(this), $"No se pudo abrir el archivo.\n\n{ex.Message}", "Archivum",
                 MessageBoxButton.OK, MessageBoxImage.Error);
         }
     }
