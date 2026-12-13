@@ -75,6 +75,7 @@ public partial class AppDialog : Window
                 dlg.cancelResult = MessageBoxResult.No;
                 break;
             case MessageBoxButton.YesNoCancel:
+                dlg.Width = 500; // caben los tres botones
                 dlg.AddButton("Cancelar", MessageBoxResult.Cancel, false, false);
                 dlg.AddButton(noText ?? "No", MessageBoxResult.No, false, false);
                 dlg.AddButton(yesText ?? "Sí", MessageBoxResult.Yes, true, danger);

@@ -47,6 +47,12 @@
                      ToolTip="Nombre de la nueva etiqueta"/>
         </DockPanel>
 
+        <StackPanel x:Name="MovePanel" Margin="0,18,0,0" Visibility="Collapsed">
+            <CheckBox x:Name="MoveBox" Content="Quitar de donde estaban (mover)"/>
+            <TextBlock Text="Si la desmarcas, también se quedan en su lugar original."
+                       Foreground="{DynamicResource Muted}" FontSize="12" TextWrapping="Wrap" Margin="24,2,0,0"/>
+        </StackPanel>
+
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,22,0,0">
             <Button Content="Cancelar" IsCancel="True"/>
             <Button x:Name="OkButton" Style="{StaticResource PrimaryButton}" IsDefault="True" Margin="4,0,0,0" Click="Ok_Click"/>

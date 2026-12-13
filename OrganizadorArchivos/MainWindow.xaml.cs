@@ -111,37 +111,80 @@ public partial class MainWindow : Window
     void Init()
     {
         PreviewCache.Maintain(); // caché junto al programa: mover la vieja de AppData y limpiar lo que sobra
-        var root = AppConfig.Load().RootFolder;
+        var saved = AppConfig.Load();
+        var root = saved.RootFolder;
+        bool exact = saved.RootIsExact;
         if (string.IsNullOrEmpty(root) || !Directory.Exists(root))
         {
             AppDialog.Show(this,
-                "¡Bienvenido!\n\nElige la carpeta donde se guardarán tus archivos.\n" +
-                $"Dentro se creará la carpeta «{LibraryService.ProjectFolderName}» con la carpeta del año actual ({DateTime.Now.Year}).",
+                "¡Bienvenido!\n\nElige la carpeta donde se guardarán tus archivos: puede ser una que ya tengas o una nueva, con el nombre que quieras.\n" +
+                $"Dentro se organizan por año (por ejemplo, {DateTime.Now.Year}).",
                 "Archivum", MessageBoxButton.OK, MessageBoxImage.Information);
-            root = PickFolder();
+            root = PickFolder(firstTime: true);
             if (root == null) { Close(); return; }
+            exact = true;
         }
-        OpenLibrary(root);
+        OpenLibrary(root, exact);
         CheckPendingMove();
     }
 
-    string? PickFolder()
+    /// <summary>
+    /// Elegir la carpeta principal: la propia carpeta elegida (con cualquier nombre) o una «Archivum» dentro de ella.
+    /// Devuelve la ruta exacta, o null si se canceló. La primera vez, cancelar la pregunta vuelve a mostrar el selector.
+    /// </summary>
+    string? PickFolder(bool firstTime = false)
     {
-        var dlg = new OpenFolderDialog { Title = "Elige la carpeta principal" };
-        return dlg.ShowDialog(this) == true ? dlg.FolderName : null;
+        while (true)
+        {
+            var dlg = new OpenFolderDialog { Title = "Elige la carpeta principal" };
+            if (dlg.ShowDialog(this) != true) return null;
+            try
+            {
+                if (ResolveRoot(dlg.FolderName) is { } root) return root;
+            }
+            catch (Exception ex) { ShowError("No se pudo usar esa carpeta.", ex); }
+            if (!firstTime) return null;
+        }
     }
 
-    void OpenLibrary(string root)
+    string? ResolveRoot(string chosen)
+    {
+        const string name = LibraryService.ProjectFolderName;
+        if (LibraryService.FindExisting(chosen) is { } existing) return existing;
+
+        if (LibraryService.FindParentLibrary(chosen) is { } parent)
+            return AppDialog.Show(this, $"Esa carpeta ya es parte de esta biblioteca:\n\n{parent}\n\n¿Quieres abrir la biblioteca?",
+                "Carpeta principal", MessageBoxButton.YesNo, MessageBoxImage.Question, "Abrir", "Cancelar") == MessageBoxResult.Yes ? parent : null;
+
+        var inside = Path.Combine(chosen, name);
+        if (!LibraryService.CanUseDirectly(chosen))
+            return AppDialog.Show(this, $"{chosen}\n\nEs un disco entero o una carpeta general de Windows, así que tus archivos irán en una carpeta «{name}» dentro de ella.",
+                "Carpeta principal", MessageBoxButton.OKCancel, MessageBoxImage.Information, $"Crear «{name}»", "Cancelar") == MessageBoxResult.OK ? inside : null;
+
+        var note = Directory.EnumerateFileSystemEntries(chosen).Any()
+            ? "\n\nLo que ya tiene no se mueve ni se borra. En la app solo verás lo que esté en carpetas de año (como «2026»); lo demás puedes subirlo cuando quieras."
+            : "";
+        return AppDialog.Show(this, $"{chosen}\n\n¿Usar esta carpeta como principal, o crear una carpeta «{name}» dentro de ella?{note}",
+                "Carpeta principal", MessageBoxButton.YesNoCancel, MessageBoxImage.Question, "Usar esta carpeta", $"Crear «{name}»") switch
+        {
+            MessageBoxResult.Yes => chosen,
+            MessageBoxResult.No => inside,
+            _ => null,
+        };
+    }
+
+    void OpenLibrary(string root, bool exact = true)
     {
         Preview.Release();
         StopHashing();
         try
         {
-            var s = new LibraryService(root);
+            var s = new LibraryService(root, exact);
             s.Load();
             svc = s;
             var cfg = AppConfig.Load(); // conservar los ajustes (modo oscuro)
-            cfg.RootFolder = root;
+            cfg.RootFolder = s.Root;
+            cfg.RootIsExact = true;
             cfg.Save();
         }
         catch (Exception ex)
@@ -203,6 +246,8 @@ public partial class MainWindow : Window
         // El archivo de datos de la propia app no cuenta
         if (path != null && Path.GetFileName(path).Equals(LibraryService.DataFileName, StringComparison.OrdinalIgnoreCase)) return;
         if (path != null && Path.GetFileName(path).EndsWith(".tmp", StringComparison.OrdinalIgnoreCase)) return;
+        // Tampoco lo que esté en la carpeta principal fuera de los años (no es parte de la biblioteca)
+        if (path != null && svc != null && !svc.IsInLibrary(path)) return;
         // Se espera un momento a que termine de copiarse todo antes de actualizar
         Dispatcher.BeginInvoke(() => { diskTimer!.Stop(); diskTimer.Start(); });
     }
@@ -760,15 +805,23 @@ public partial class MainWindow : Window
     {
         // Arrastre de filas de la lista hacia una etiqueta: lo deciden las etiquetas (fuera de ellas no se puede soltar)
         if (e.Data.GetDataPresent(RowsDragFormat)) { e.Effects = DragDropEffects.None; return; }
-        e.Effects = !isCopying && e.Data.GetDataPresent(DataFormats.FileDrop) ? DragDropEffects.Copy : DragDropEffects.None;
+        e.Effects = isCopying || !e.Data.GetDataPresent(DataFormats.FileDrop) ? DragDropEffects.None
+            : DropMoves(e) ? DragDropEffects.Move : DragDropEffects.Copy;
         e.Handled = true;
     }
+
+    /// <summary>Al soltar se mueve; con Ctrl (o si el programa de origen solo deja copiar) se copia, como en el Explorador.</summary>
+    static bool DropMoves(DragEventArgs e) =>
+        e.AllowedEffects.HasFlag(DragDropEffects.Move) && !e.KeyStates.HasFlag(DragDropKeyStates.ControlKey);
 
     void Window_PreviewDrop(object sender, DragEventArgs e)
     {
         if (e.Data.GetDataPresent(RowsDragFormat)) return;
         e.Handled = true;
-        if (e.Data.GetData(DataFormats.FileDrop) is string[] paths) _ = ImportPaths(paths);
+        bool move = DropMoves(e);
+        // El original lo quita la app cuando ya está a salvo: al otro programa se le dice que no borre nada
+        e.Effects = move ? DragDropEffects.None : DragDropEffects.Copy;
+        if (e.Data.GetData(DataFormats.FileDrop) is string[] paths) _ = ImportPaths(paths, move);
     }
 
     /// <summary>
@@ -791,7 +844,8 @@ public partial class MainWindow : Window
     }
 
     /// <summary>Sube archivos y/o carpetas completas (con sus subcarpetas).</summary>
-    async Task ImportPaths(IEnumerable<string> paths)
+    /// <param name="moveByDefault">La opción de quitar los originales aparece marcada (al soltar) o desmarcada (botones «Subir»).</param>
+    async Task ImportPaths(IEnumerable<string> paths, bool moveByDefault = false)
     {
         if (svc == null || isCopying) return;
         var lib = svc;
@@ -799,10 +853,10 @@ public partial class MainWindow : Window
         var files = paths.Where(File.Exists).ToList();
         var folders = paths.Where(Directory.Exists).ToList();
 
-        var inside = folders.Where(lib.IsInsideRoot).ToList();
+        var inside = folders.Where(lib.IsInLibrary).ToList();
         if (inside.Count > 0)
         {
-            AppDialog.Show(this, $"No se puede subir la carpeta «{LibraryService.ProjectFolderName}» ni algo que ya esté dentro de ella.",
+            AppDialog.Show(this, $"No se puede subir la carpeta «{Path.GetFileName(lib.Root)}» ni algo que ya esté en sus años.",
                 "Subir", MessageBoxButton.OK, MessageBoxImage.Information);
             folders = folders.Except(inside).ToList();
         }
@@ -814,6 +868,7 @@ public partial class MainWindow : Window
 
             // Contar los archivos de cada carpeta para mostrarlo en el diálogo
             var folderCounts = await Task.Run(() => folders.Select(LibraryService.CountFiles).ToList());
+            bool canMove = await Task.Run(() => lib.CanMoveIn(files, folders));
             int total = files.Count + folderCounts.Sum();
             if (total == 0)
             {
@@ -835,13 +890,15 @@ public partial class MainWindow : Window
                 : "Las etiquetas se ponen a cada carpeta y a cada archivo suelto, no a los archivos dentro de las carpetas.";
             var dlg = new FileDetailsWindow(lib, names, defaultYear, Array.Empty<string>(), title, "Subir", total,
                 tagsHint: hint, onlyFolders: files.Count == 0) { Owner = this };
+            if (canMove) dlg.OfferMove(moveByDefault);
             if (dlg.ShowDialog() != true) return;
             int year = dlg.SelectedYear;
             var tagIds = dlg.SelectedTagIds;
+            bool move = canMove && dlg.MoveOriginals;
 
             SetBusy(true, "Preparando...");
             var topFolders = new List<string>();
-            var jobs = await Task.Run(() => lib.PlanImport(files, folders, year, topFolders));
+            var jobs = await Task.Run(() => lib.PlanImport(files, folders, year, topFolders, move));
 
             CopyProgress.Maximum = jobs.Count;
             CopyProgress.Value = 0;
@@ -849,27 +906,34 @@ public partial class MainWindow : Window
             var progress = new Progress<(int Done, string Name)>(p =>
             {
                 CopyProgress.Value = p.Done;
-                StatusText.Text = $"Copiando {p.Done} de {jobs.Count}: {p.Name}";
+                StatusText.Text = $"{(move ? "Moviendo" : "Copiando")} {p.Done} de {jobs.Count}: {p.Name}";
             });
 
-            var (copied, errors) = await Task.Run(() =>
+            var (copied, errors, leftBehind) = await Task.Run(() =>
             {
+                var left = new List<string>();
                 var ok = new List<LibraryService.ImportJob>();
                 var err = new List<string>();
                 IProgress<(int, string)> report = progress;
                 for (int i = 0; i < jobs.Count; i++)
                 {
                     var job = jobs[i];
-                    try { lib.CopyJob(job, year); ok.Add(job); }
+                    try
+                    {
+                        if (!move) lib.CopyJob(job, year);
+                        else if (lib.MoveJob(job, year) is { } warning) left.Add($"• {job.Source}: {warning}");
+                        ok.Add(job);
+                    }
                     catch (Exception ex) { err.Add($"• {job.TargetRelative}: {ex.Message}"); }
                     report.Report((i + 1, Path.GetFileName(job.Source)));
                 }
-                return (ok, err);
+                if (move) LibraryService.RemoveMovedFolders(folders);
+                return (ok, err, left);
             });
 
             // Archivos sueltos: llevan las etiquetas. Archivos dentro de una carpeta: sin etiquetas;
             // las etiquetas se le ponen a la carpeta.
-            foreach (var job in copied)
+            foreach (var job in copied.Where(j => !j.Hidden))
             {
                 bool loose = !job.TargetRelative.Contains(Path.DirectorySeparatorChar);
                 lib.AddEntry(job.TargetRelative, year, loose ? tagIds : Array.Empty<string>());
@@ -886,8 +950,13 @@ public partial class MainWindow : Window
 
             if (errors.Count > 0)
                 AppDialog.Show(this,
-                    $"Se subieron {copied.Count} de {jobs.Count} archivos. Estos no se pudieron copiar:\n\n" +
+                    $"Se subieron {copied.Count} de {jobs.Count} archivos. Estos no se pudieron {(move ? "mover y siguen donde estaban" : "copiar")}:\n\n" +
                     string.Join("\n", errors.Take(15)) + (errors.Count > 15 ? $"\n... y {errors.Count - 15} más" : ""),
+                    "Subir", MessageBoxButton.OK, MessageBoxImage.Warning);
+            if (leftBehind.Count > 0)
+                AppDialog.Show(this,
+                    "Todo quedó en la biblioteca, pero estos originales no se pudieron quitar de su lugar:\n\n" +
+                    string.Join("\n", leftBehind.Take(15)) + (leftBehind.Count > 15 ? $"\n... y {leftBehind.Count - 15} más" : ""),
                     "Subir", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
         catch (Exception ex)

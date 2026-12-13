@@ -88,7 +88,7 @@
                         <TextBox x:Name="DestBox" IsReadOnly="True" Padding="8,6" VerticalContentAlignment="Center"/>
                     </DockPanel>
                     <TextBlock x:Name="DestHint" Foreground="{DynamicResource Muted}" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,12"
-                               Text="Elige la carpeta (por ejemplo en otro disco). Dentro se creará la carpeta «Archivum»."/>
+                               Text="Elige la carpeta (por ejemplo en otro disco). Si está vacía puedes usarla tal cual; si no, dentro se creará la carpeta «Archivum»."/>
                     <RadioButton x:Name="ModeMove" Style="{StaticResource Option}" GroupName="Mode" IsChecked="True" Checked="Mode_Checked">
                         <StackPanel>
                             <TextBlock Text="Mover (recomendado)" FontWeight="SemiBold"/>

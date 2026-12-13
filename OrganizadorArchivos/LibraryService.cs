@@ -4,10 +4,10 @@ using System.Text.Json;
 namespace OrganizadorArchivos;
 
 /// <summary>
-/// Maneja la carpeta del proyecto, que se crea dentro de la carpeta elegida:
-///   CarpetaElegida\Archivum\2025\...           archivos del año 2025
-///   CarpetaElegida\Archivum\2026\...           archivos del año 2026
-///   CarpetaElegida\Archivum\biblioteca.json    etiquetas y datos de cada archivo
+/// Maneja la carpeta principal: la que elija la persona, o una «Archivum» creada dentro de ella.
+///   CarpetaPrincipal\2025\...           archivos del año 2025
+///   CarpetaPrincipal\2026\...           archivos del año 2026
+///   CarpetaPrincipal\biblioteca.json    etiquetas y datos de cada archivo
 /// </summary>
 public class LibraryService
 {
@@ -46,10 +46,11 @@ public class LibraryService
     /// Carpeta elegida por el usuario. Si ya se llama "Archivum" (o "databaul", el nombre anterior) se usa tal cual;
     /// si no, se usa (y crea) la subcarpeta "Archivum" dentro de ella.
     /// </param>
-    public LibraryService(string chosenFolder)
+    /// <param name="exact">true = usar esa carpeta tal cual, sea cual sea su nombre.</param>
+    public LibraryService(string chosenFolder, bool exact = false)
     {
         var trimmed = Path.TrimEndingDirectorySeparator(chosenFolder);
-        bool isProjectFolder = IsProjectFolder(trimmed);
+        bool isProjectFolder = exact || IsProjectFolder(trimmed);
         Root = isProjectFolder ? trimmed : Path.Combine(trimmed, ProjectFolderName);
         if (!isProjectFolder)
         {
@@ -67,6 +68,52 @@ public class LibraryService
         var name = Path.GetFileName(folder);
         return name.Equals(ProjectFolderName, StringComparison.OrdinalIgnoreCase)
             || name.Equals(LegacyFolderName, StringComparison.OrdinalIgnoreCase);
+    }
+
+    static bool HasLibrary(string folder) => File.Exists(Path.Combine(folder, DataFileName));
+
+    /// <summary>
+    /// La biblioteca que ya hay en la carpeta elegida (en ella misma o en su «Archivum»), o null si no hay ninguna.
+    /// </summary>
+    public static string? FindExisting(string chosen)
+    {
+        var folder = Path.TrimEndingDirectorySeparator(Path.GetFullPath(chosen));
+        if (IsProjectFolder(folder) || HasLibrary(folder)) return folder;
+        return new[] { ProjectFolderName, LegacyFolderName }.Select(n => Path.Combine(folder, n)).FirstOrDefault(HasLibrary);
+    }
+
+    /// <summary>La biblioteca que contiene a esta carpeta (p. ej. si se eligió la carpeta de un año), o null.</summary>
+    public static string? FindParentLibrary(string chosen)
+    {
+        for (var d = Directory.GetParent(Path.TrimEndingDirectorySeparator(Path.GetFullPath(chosen))); d != null; d = d.Parent)
+            if (HasLibrary(d.FullName)) return d.FullName;
+        return null;
+    }
+
+    /// <summary>
+    /// ¿Se puede usar la carpeta tal cual? No un disco entero ni las carpetas generales de Windows (Documentos,
+    /// Escritorio…): ahí se crea «Archivum» adentro, para que «Mover la carpeta principal» no se lleve todo lo demás.
+    /// </summary>
+    public static bool CanUseDirectly(string chosen)
+    {
+        var folder = Path.TrimEndingDirectorySeparator(Path.GetFullPath(chosen));
+        if (Path.GetDirectoryName(folder) == null) return false; // raíz de un disco
+        string Special(Environment.SpecialFolder f) => Environment.GetFolderPath(f);
+        var profile = Special(Environment.SpecialFolder.UserProfile);
+        var general = new[]
+        {
+            profile, Path.Combine(profile, "Downloads"), Path.Combine(profile, "OneDrive"), Path.GetDirectoryName(profile) ?? "",
+            Special(Environment.SpecialFolder.DesktopDirectory), Special(Environment.SpecialFolder.MyDocuments),
+            Special(Environment.SpecialFolder.MyPictures), Special(Environment.SpecialFolder.MyMusic), Special(Environment.SpecialFolder.MyVideos),
+        };
+        var system = new[]
+        {
+            Special(Environment.SpecialFolder.Windows), Special(Environment.SpecialFolder.ProgramFiles),
+            Special(Environment.SpecialFolder.ProgramFilesX86),
+        };
+        bool Same(string a) => a.Length > 0 && folder.Equals(Path.TrimEndingDirectorySeparator(a), StringComparison.OrdinalIgnoreCase);
+        return !general.Any(Same)
+            && !system.Any(s => Same(s) || s.Length > 0 && folder.StartsWith(s + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase));
     }
 
     /// <summary>
@@ -163,7 +210,7 @@ public class LibraryService
     {
         // Carpetas de año creadas a mano (p. ej. "2027")
         foreach (var dir in Directory.GetDirectories(Root))
-            if (int.TryParse(Path.GetFileName(dir), out var y) && y is >= 1900 and <= 2200 && !Data.Years.Contains(y))
+            if (IsYearName(Path.GetFileName(dir), out var y) && !Data.Years.Contains(y))
                 Data.Years.Add(y);
 
         // Siempre debe haber al menos un año
@@ -468,15 +515,23 @@ public class LibraryService
     // ---------- Subir archivos y carpetas ----------
 
     /// <summary>Una copia pendiente: archivo de origen y ruta destino relativa a la carpeta del año.</summary>
-    public record ImportJob(string Source, string TargetRelative);
+    /// <param name="Hidden">Oculto o de caché: solo viaja al mover una carpeta completa y no se registra en la biblioteca.</param>
+    public record ImportJob(string Source, string TargetRelative, bool Hidden = false);
 
-    /// <summary>¿La ruta está dentro de la carpeta principal? (no se puede subir dentro de sí misma)</summary>
-    public bool IsInsideRoot(string path)
+    static bool IsYearName(string name, out int year) =>
+        int.TryParse(name, out year) && year is >= 1900 and <= 2200;
+
+    /// <summary>
+    /// ¿La ruta es la carpeta principal o está dentro de uno de sus años? (eso no se puede subir: ya está en la biblioteca)
+    /// Lo demás que haya en la carpeta principal, al lado de los años, sí se puede subir.
+    /// </summary>
+    public bool IsInLibrary(string path)
     {
         var full = Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
         var root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(Root));
-        return full.Equals(root, StringComparison.OrdinalIgnoreCase)
-            || full.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
+        if (full.Equals(root, StringComparison.OrdinalIgnoreCase)) return true;
+        if (!full.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)) return false;
+        return IsYearName(full[(root.Length + 1)..].Split(Path.DirectorySeparatorChar)[0], out _);
     }
 
     /// <summary>
@@ -485,7 +540,7 @@ public class LibraryService
     /// (con sus subcarpetas) dentro de la carpeta del año. Si el nombre ya existe se agrega " (1)".
     /// </summary>
     public List<ImportJob> PlanImport(IEnumerable<string> files, IEnumerable<string> folders, int year,
-        List<string>? topFolders = null)
+        List<string>? topFolders = null, bool move = false)
     {
         var yearDir = YearFolder(year);
         var reserved = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -505,10 +560,51 @@ public class LibraryService
             var top = UniqueName(yearDir, folderName, reserved, isFolder: true);
             topFolders?.Add(top);
 
-            foreach (var file in VisibleFiles(trimmed))
+            var visible = VisibleFiles(trimmed).ToList();
+            foreach (var file in visible)
                 jobs.Add(new ImportJob(file, Path.Combine(top, Path.GetRelativePath(trimmed, file))));
+            if (!move) continue;
+
+            // Al mover va la carpeta entera: también lo oculto, la caché (.blend1…) y las subcarpetas vacías
+            var known = visible.ToHashSet(StringComparer.OrdinalIgnoreCase);
+            foreach (var dir in OwnFolders(trimmed))
+            {
+                Directory.CreateDirectory(Path.Combine(yearDir, top, Path.GetRelativePath(trimmed, dir)));
+                foreach (var file in Directory.EnumerateFiles(dir, "*", AnyFileHere).Where(f => !known.Contains(f)))
+                    jobs.Add(new ImportJob(file, Path.Combine(top, Path.GetRelativePath(trimmed, file)), Hidden: true));
+            }
         }
         return jobs;
+    }
+
+    static readonly EnumerationOptions AnyFileHere = new() { IgnoreInaccessible = true, AttributesToSkip = 0 };
+
+    /// <summary>La carpeta y sus subcarpetas, sin entrar en accesos a otros lugares (junctions y enlaces).</summary>
+    static IEnumerable<string> OwnFolders(string folder)
+    {
+        yield return folder;
+        foreach (var sub in new DirectoryInfo(folder).EnumerateDirectories("*", AnyFileHere))
+            if (sub.LinkTarget == null)
+                foreach (var d in OwnFolders(sub.FullName)) yield return d;
+    }
+
+    /// <summary>
+    /// ¿Se pueden quitar estas cosas de donde están? No un disco entero, una carpeta general de Windows, algo que
+    /// contenga a la propia biblioteca o al programa, carpetas con enlaces a otros lugares, ni lo que ya es de la biblioteca.
+    /// </summary>
+    public bool CanMoveIn(IEnumerable<string> files, IEnumerable<string> folders)
+    {
+        bool Contains(string folder, string path) =>
+            (Path.TrimEndingDirectorySeparator(Path.GetFullPath(path)) + Path.DirectorySeparatorChar).StartsWith(
+                Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder)) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
+        try
+        {
+            return !files.Any(IsInLibrary)
+                && folders.All(f => CanUseDirectly(f) && !Contains(f, Root) && !Contains(f, AppContext.BaseDirectory)
+                    && new DirectoryInfo(f).LinkTarget == null
+                    && !OwnFolders(f).Any(d => new DirectoryInfo(d).EnumerateDirectories("*", AnyFileHere).Any(x => x.LinkTarget != null)));
+        }
+        catch { return false; } // algo no se pudo revisar: mejor solo copiar
     }
 
     /// <summary>Cuántos archivos (visibles) hay en una carpeta, contando subcarpetas.</summary>
@@ -521,6 +617,62 @@ public class LibraryService
         var target = Path.Combine(YearFolder(year), job.TargetRelative);
         Directory.CreateDirectory(Path.GetDirectoryName(target)!);
         File.Copy(job.Source, target);
+    }
+
+    /// <summary>
+    /// Mueve un archivo según el plan. A otro disco: copia, comprueba que la copia sea idéntica y solo entonces borra el original.
+    /// Devuelve un aviso si quedó en la biblioteca pero el original no se pudo quitar.
+    /// </summary>
+    public string? MoveJob(ImportJob job, int year)
+    {
+        var target = Path.Combine(YearFolder(year), job.TargetRelative);
+        Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+        if (File.Exists(target)) throw new IOException("Ya existe un archivo con ese nombre en el destino.");
+        if (string.Equals(Path.GetPathRoot(Path.GetFullPath(job.Source)), Path.GetPathRoot(Path.GetFullPath(target)), StringComparison.OrdinalIgnoreCase))
+        {
+            File.Move(job.Source, target);
+            return null;
+        }
+
+        try
+        {
+            var hash = RootMover.CopyFile(job.Source, target, CancellationToken.None, _ => { });
+            if (!RootMover.Hash(target, CancellationToken.None).Equals(hash, StringComparison.OrdinalIgnoreCase))
+            {
+                File.Delete(target);
+                throw new IOException("La copia no es idéntica al original.");
+            }
+        }
+        catch
+        {
+            try { File.Delete(target + RootMover.PartSuffix); } catch { /* no es grave: la app ignora los .tmp */ }
+            throw;
+        }
+        try
+        {
+            var original = new FileInfo(job.Source);
+            if (original.IsReadOnly) original.IsReadOnly = false;
+            original.Delete();
+            return null;
+        }
+        catch (Exception ex) { return ex.Message; }
+    }
+
+    /// <summary>Después de mover: quita las carpetas de origen que quedaron vacías (si algo no se pudo mover, se quedan).</summary>
+    public static void RemoveMovedFolders(IEnumerable<string> folders)
+    {
+        foreach (var folder in folders)
+            try
+            {
+                foreach (var dir in OwnFolders(Path.TrimEndingDirectorySeparator(folder)).OrderByDescending(d => d.Length).ToList())
+                {
+                    if (Directory.EnumerateFileSystemEntries(dir).Any()) continue;
+                    var info = new DirectoryInfo(dir);
+                    info.Attributes &= ~FileAttributes.ReadOnly; // las carpetas con ícono propio son «solo lectura»
+                    info.Delete();
+                }
+            }
+            catch { /* no es grave: queda una carpeta vacía */ }
     }
 
     /// <summary>Registra en la biblioteca un archivo ya copiado.</summary>

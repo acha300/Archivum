@@ -12,6 +12,15 @@ public partial class FileDetailsWindow : Window
 
     public int SelectedYear { get; private set; }
     public List<string> SelectedTagIds { get; private set; } = new();
+    /// <summary>Al subir: quitar los originales de donde estaban.</summary>
+    public bool MoveOriginals => MoveBox.IsChecked == true;
+
+    /// <summary>Muestra la opción de mover en lugar de copiar.</summary>
+    public void OfferMove(bool isChecked)
+    {
+        MovePanel.Visibility = Visibility.Visible;
+        MoveBox.IsChecked = isChecked;
+    }
 
     public FileDetailsWindow(LibraryService svc, IList<string> fileNames, int? year,
         IEnumerable<string> preselectedTagIds, string title, string okText, int? fileCount = null,

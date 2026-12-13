@@ -78,7 +78,7 @@ public class MoveJournal
 public static class RootMover
 {
     /// <summary>Sufijo de las copias a medio hacer (la app ignora los .tmp, así que nunca se ven).</summary>
-    const string PartSuffix = ".dbtraslado.tmp";
+    internal const string PartSuffix = ".dbtraslado.tmp";
 
     /// <summary>Todo, incluidos ocultos (menos el propio registro y las copias a medias).</summary>
     static readonly EnumerationOptions Everything = new()
@@ -92,10 +92,21 @@ public static class RootMover
     public static string DestRootFor(string chosen)
     {
         var trimmed = Path.TrimEndingDirectorySeparator(Path.GetFullPath(chosen));
-        if (LibraryService.IsProjectFolder(trimmed)) return trimmed;
+        if (LibraryService.IsProjectFolder(trimmed) || File.Exists(MoveJournal.PathIn(trimmed))) return trimmed;
         // Un traslado a medias hacia la carpeta con el nombre anterior se retoma ahí mismo
         var legacy = Path.Combine(trimmed, LibraryService.LegacyFolderName);
         return File.Exists(MoveJournal.PathIn(legacy)) ? legacy : Path.Combine(trimmed, LibraryService.ProjectFolderName);
+    }
+
+    /// <summary>¿Tiene sentido ofrecer la carpeta elegida tal cual como destino? Solo si está vacía (no se mezcla con otras cosas).</summary>
+    public static bool CanUseAsDest(string chosen)
+    {
+        try
+        {
+            return !LibraryService.IsProjectFolder(Path.TrimEndingDirectorySeparator(chosen)) && LibraryService.CanUseDirectly(chosen)
+                && !Directory.EnumerateFileSystemEntries(chosen).Any();
+        }
+        catch { return false; }
     }
 
     static bool SameOrInside(string a, string b)
@@ -131,7 +142,7 @@ public static class RootMover
         if (existing != null && !existing.Source.Equals(Path.TrimEndingDirectorySeparator(source), StringComparison.OrdinalIgnoreCase))
             return new Check("En el destino hay un traslado a medias desde otra carpeta.", 0, 0, 0, 0, 0, default, null);
         if (existing == null && Directory.Exists(destRoot) && Directory.EnumerateFileSystemEntries(destRoot).Any())
-            return new Check($"Ya existe una carpeta «{LibraryService.ProjectFolderName}» con archivos en el destino. Elige otra ubicación.",
+            return new Check($"La carpeta de destino «{Path.GetFileName(destRoot)}» ya tiene archivos. Elige otra ubicación.",
                 0, 0, 0, 0, 0, default, null);
 
         // Permiso de escritura: crear y borrar un archivo de prueba
@@ -276,7 +287,7 @@ public static class RootMover
 
     /// <summary>Copia a un archivo temporal y lo renombra al final (nunca queda un archivo a medias con el nombre real).
     /// Devuelve el SHA-256 del origen, calculado mientras se lee.</summary>
-    static string CopyFile(string src, string dst, CancellationToken ct, Action<long> copied)
+    internal static string CopyFile(string src, string dst, CancellationToken ct, Action<long> copied)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(dst)!);
         var part = dst + PartSuffix;
@@ -310,7 +321,7 @@ public static class RootMover
         return hash;
     }
 
-    static string Hash(string path, CancellationToken ct)
+    internal static string Hash(string path, CancellationToken ct)
     {
         using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 1 << 16);
         using var sha = SHA256.Create();
@@ -388,7 +399,7 @@ public static class RootMover
         foreach (var d in j.Dirs.OrderByDescending(d => d.Length))
             TryDeleteEmptyDir(Path.Combine(j.Dest, d));
         TryDelete(MoveJournal.PathIn(j.Dest));
-        TryDeleteEmptyDir(j.Dest);
+        if (LibraryService.IsProjectFolder(j.Dest)) TryDeleteEmptyDir(j.Dest); // una carpeta de la persona se deja, aunque quede vacía
     }
 
     /// <summary>Al terminar: se borra el registro.</summary>

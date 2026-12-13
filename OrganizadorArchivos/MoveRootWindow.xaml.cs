@@ -71,7 +71,15 @@ public partial class MoveRootWindow : Window
     {
         var dlg = new OpenFolderDialog { Title = "Elige dónde poner la carpeta principal" };
         if (dlg.ShowDialog(this) != true) return;
-        destRoot = RootMover.DestRootFor(dlg.FolderName);
+        var dest = RootMover.DestRootFor(dlg.FolderName);
+        if (RootMover.CanUseAsDest(dlg.FolderName))
+        {
+            var answer = AppDialog.Show(this, $"{dlg.FolderName}\n\n¿Los archivos van directamente en esta carpeta, o en una carpeta «{LibraryService.ProjectFolderName}» dentro de ella?",
+                "Destino", MessageBoxButton.YesNoCancel, MessageBoxImage.Question, "Usar esta carpeta", $"Crear «{LibraryService.ProjectFolderName}»");
+            if (answer == MessageBoxResult.Cancel) return;
+            if (answer == MessageBoxResult.Yes) dest = Path.TrimEndingDirectorySeparator(dlg.FolderName);
+        }
+        destRoot = dest;
         DestBox.Text = destRoot;
         RunCheck();
     }
@@ -248,6 +256,7 @@ public partial class MoveRootWindow : Window
             try { j.Save(); } catch { }
             var cfg = AppConfig.Load();
             cfg.RootFolder = j.Dest;
+            cfg.RootIsExact = true;
             cfg.PendingMove = j.Move ? j.Dest : null;
             try { cfg.Save(); } catch { }
             if (!j.Move) RootMover.Finish(j);

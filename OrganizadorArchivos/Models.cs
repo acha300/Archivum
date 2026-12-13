@@ -155,6 +155,8 @@ public class Library
 public class AppConfig
 {
     public string? RootFolder { get; set; }
+    /// <summary>true = RootFolder es la carpeta principal tal cual; false = guardado por una versión anterior (puede ser la que la contiene).</summary>
+    public bool RootIsExact { get; set; }
     public bool DarkMode { get; set; }
     /// <summary>Panel de etiquetas: true = diagrama de pastel, false = burbujas.</summary>
     public bool TagsPie { get; set; }
