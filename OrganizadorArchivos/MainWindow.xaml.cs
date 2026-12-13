@@ -924,7 +924,7 @@ public partial class MainWindow : Window
                         else if (lib.MoveJob(job, year) is { } warning) left.Add($"• {job.Source}: {warning}");
                         ok.Add(job);
                     }
-                    catch (Exception ex) { err.Add($"• {job.TargetRelative}: {ex.Message}"); }
+                    catch (Exception ex) { err.Add($"• {job.TargetRelative}: {ex.Explain()}"); }
                     report.Report((i + 1, Path.GetFileName(job.Source)));
                 }
                 if (move) LibraryService.RemoveMovedFolders(folders);
@@ -1099,7 +1099,7 @@ public partial class MainWindow : Window
                 if (wereNew.Contains(r)) MarkPending(new[] { r });
                 if (Directory.Exists(r.FullPath)) svc.ChangeFolderYear(r.Year, r.RelativePath, dlg.SelectedYear);
             }
-            catch (Exception ex) { errors.Add($"• {r.Name}: {ex.Message}"); }
+            catch (Exception ex) { errors.Add($"• {r.Name}: {ex.Explain()}"); }
         }
         foreach (var r in rows.Where(r => !r.IsFolder))
         {
@@ -1109,7 +1109,7 @@ public partial class MainWindow : Window
                 r.Entry!.TagIds = dlg.SelectedTagIds.ToList();
                 if (wereNew.Contains(r)) MarkPending(new[] { r });
             }
-            catch (Exception ex) { errors.Add($"• {r.Name}: {ex.Message}"); }
+            catch (Exception ex) { errors.Add($"• {r.Name}: {ex.Explain()}"); }
         }
         SaveAndRefresh();
 
@@ -1559,7 +1559,7 @@ public partial class MainWindow : Window
         foreach (var f in files)
         {
             try { svc.Delete(f); sent++; }
-            catch (Exception ex) { errors.Add($"• {Path.GetFileName(f.FileName)}: {ex.Message}"); }
+            catch (Exception ex) { errors.Add($"• {Path.GetFileName(f.FileName)}: {ex.Explain()}"); }
         }
         SaveAndRefresh();
 
@@ -1985,6 +1985,6 @@ public partial class MainWindow : Window
     }
 
     void ShowError(string message, Exception ex) =>
-        AppDialog.Show(this, $"{message}\n\n{ex.Message}", "Archivum",
+        AppDialog.Show(this, $"{message}\n\n{ex.Explain()}", "Archivum",
             MessageBoxButton.OK, MessageBoxImage.Error);
 }

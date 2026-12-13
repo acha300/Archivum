@@ -98,7 +98,7 @@ public partial class MeshView : UserControl
             }
         }
         catch (OperationCanceledException) { return; }
-        catch (Exception ex) { ShowMessage("No se pudo mostrar el modelo.\n\n" + ex.Message); }
+        catch (Exception ex) { ShowMessage("No se pudo mostrar el modelo.\n\n" + ex.Explain()); }
         Loaded3D?.Invoke(this, EventArgs.Empty);
     }
 

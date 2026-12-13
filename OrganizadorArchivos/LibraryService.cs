@@ -655,7 +655,7 @@ public class LibraryService
             original.Delete();
             return null;
         }
-        catch (Exception ex) { return ex.Message; }
+        catch (Exception ex) { return ex.Explain(); }
     }
 
     /// <summary>Después de mover: quita las carpetas de origen que quedaron vacías (si algo no se pudo mover, se quedan).</summary>

@@ -47,7 +47,7 @@ public partial class Blend3DWindow : Window
         try { Process.Start(new ProcessStartInfo(path) { UseShellExecute = true }); }
         catch (Exception ex)
         {
-            AppDialog.Show(this, "No se pudo abrir el archivo.\n\n" + ex.Message, "Visor 3D",
+            AppDialog.Show(this, "No se pudo abrir el archivo.\n\n" + ex.Explain(), "Visor 3D",
                 MessageBoxButton.OK, MessageBoxImage.Error);
         }
     }

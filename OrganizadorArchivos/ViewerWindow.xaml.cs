@@ -62,7 +62,7 @@ public partial class ViewerWindow : Window
         try { Process.Start(new ProcessStartInfo(items[index].FullPath) { UseShellExecute = true }); }
         catch (Exception ex)
         {
-            AppDialog.Show(this, "No se pudo abrir el archivo.\n\n" + ex.Message, "Visor",
+            AppDialog.Show(this, "No se pudo abrir el archivo.\n\n" + ex.Explain(), "Visor",
                 MessageBoxButton.OK, MessageBoxImage.Error);
         }
     }

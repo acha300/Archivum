@@ -155,7 +155,7 @@ public static class RootMover
         }
         catch (Exception ex)
         {
-            return new Check($"No se puede escribir en el destino: {ex.Message}", 0, 0, 0, 0, 0, default, existing);
+            return new Check($"No se puede escribir en el destino: {ex.Explain()}", 0, 0, 0, 0, 0, default, existing);
         }
 
         var files = Directory.EnumerateFiles(source, "*", Everything).Where(f => !IsOurs(f))
@@ -271,7 +271,7 @@ public static class RootMover
                 {
                     e.State = MoveState.Error;
                     e.Error = ex is FileNotFoundException or DirectoryNotFoundException && !Directory.Exists(j.Source)
-                        ? "No se puede acceder al origen (¿disco desconectado?)." : ex.Message;
+                        ? "No se puede acceder al origen (¿disco desconectado?)." : ex.Explain();
                     TryDelete(dst + PartSuffix);
                 }
 
@@ -371,7 +371,7 @@ public static class RootMover
                 e.State = MoveState.Eliminado;
                 deleted++;
             }
-            catch (Exception ex) { errors.Add($"• {e.Path}: {ex.Message}"); }
+            catch (Exception ex) { errors.Add($"• {e.Path}: {ex.Explain()}"); }
             if (i % 50 == 0)
             {
                 progress?.Report(new Progress(i, j.Files.Count, 0, 0, e.Path, 0));

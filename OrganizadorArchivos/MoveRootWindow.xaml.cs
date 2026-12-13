@@ -180,7 +180,7 @@ public partial class MoveRootWindow : Window
             });
         }
         catch (OperationCanceledException) { cancelled = true; journal ??= MoveJournal.Load(dest); }
-        catch (Exception ex) { fatal = ex.Message; journal ??= MoveJournal.Load(dest); }
+        catch (Exception ex) { fatal = ex.Explain(); journal ??= MoveJournal.Load(dest); }
         finally { working = false; }
 
         if (fatal != null) { ShowStopped("No se pudo continuar", fatal, isError: true); return; }
