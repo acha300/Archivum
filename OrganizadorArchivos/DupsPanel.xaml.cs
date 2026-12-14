@@ -93,6 +93,9 @@ public partial class DupsPanel : UserControl
     readonly System.Collections.ObjectModel.ObservableCollection<GroupVM> shown = new();
     int groupSeq;
 
+    /// <summary>Desplaza la lista con las flechas (+1 abajo, -1 arriba).</summary>
+    public void ScrollLines(int dir) => GroupScroll.ScrollToVerticalOffset(GroupScroll.VerticalOffset + dir * 48);
+
     /// <summary>
     /// Vuelve a armar todos los grupos (al abrir el panel, al cambiar el nivel o cuando el análisis encontró algo nuevo).
     /// Conserva lo que el usuario marcó y las miniaturas ya cargadas.

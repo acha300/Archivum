@@ -48,8 +48,8 @@ public partial class ViewerWindow : Window
             case Key.Left: Move(-1); break;
             case Key.Right: Move(1); break;
             case Key.Space: Viewer.TogglePlay(); break;
-            case Key.PageDown or Key.Down: Viewer.MovePage(1); break;
-            case Key.PageUp or Key.Up: Viewer.MovePage(-1); break;
+            case Key.PageDown or Key.Down: Viewer.MoveDown(1, e.Key == Key.PageDown); break;
+            case Key.PageUp or Key.Up: Viewer.MoveDown(-1, e.Key == Key.PageUp); break;
             case Key.Escape: Close(); break;
             default: return;
         }

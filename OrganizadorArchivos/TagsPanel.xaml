@@ -57,7 +57,7 @@
             <local:TagBubbles x:Name="Bubbles" Margin="1"/>
         </Border>
 
-        <ScrollViewer Grid.Row="2" Margin="0,14,0,0" MaxHeight="330" VerticalScrollBarVisibility="Auto">
+        <ScrollViewer x:Name="TagScroll" Grid.Row="2" Margin="0,14,0,0" MaxHeight="330" VerticalScrollBarVisibility="Auto">
             <StackPanel Margin="0,0,4,0">
                 <!-- Etiquetas existentes -->
                 <DockPanel Margin="0,0,0,8">

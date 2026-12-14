@@ -163,6 +163,9 @@ public partial class TagsPanel : UserControl
         if (sender is Button { Tag: string hex }) SetColor(hex);
     }
 
+    /// <summary>Desplaza el panel con las flechas (+1 abajo, -1 arriba).</summary>
+    public void ScrollLines(int dir) => TagScroll.ScrollToVerticalOffset(TagScroll.VerticalOffset + dir * 48);
+
     void NewTagBox_TextChanged(object sender, TextChangedEventArgs e) =>
         NewTagHint.Visibility = NewTagBox.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
 

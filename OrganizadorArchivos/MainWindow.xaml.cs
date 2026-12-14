@@ -1016,6 +1016,48 @@ public partial class MainWindow : Window
         if (FileList.SelectedItem is FileRow row) ViewOrOpen(row);
     }
 
+    /// <summary>
+    /// Flechas arriba y abajo en toda la ventana: recorren la lista de archivos, o desplazan el panel de
+    /// etiquetas o el de duplicados, aunque el último clic haya sido en otra parte (un botón, el buscador...).
+    /// </summary>
+    void Window_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key is not (Key.Up or Key.Down) || Keyboard.Modifiers != ModifierKeys.None) return;
+        var focus = Keyboard.FocusedElement;
+        // Los menús, las listas desplegables y los controles deslizantes usan las flechas para lo suyo
+        if (InputManager.Current.IsInMenuMode || focus is MenuBase or MenuItem or ComboBox or ComboBoxItem or Slider) return;
+        int dir = e.Key == Key.Down ? 1 : -1;
+
+        if (TagsView.IsVisible) { TagsView.ScrollLines(dir); e.Handled = true; }
+        else if (DupsView.IsVisible) { DupsView.ScrollLines(dir); e.Handled = true; }
+        else if (FilesView.IsVisible)
+        {
+            if (focus is TextBoxBase && focus != SearchBox) return; // escribiendo una nota o una etiqueta
+            // Dentro de la lista (o en los años, si se llegó con Tab) Windows ya lo hace solo
+            if (focus is ListBoxItem || focus == YearList) return;
+            e.Handled = MoveInList(dir);
+        }
+    }
+
+    /// <summary>Selecciona el archivo anterior o el siguiente y lo deja a la vista, con el teclado en la lista.</summary>
+    bool MoveInList(int dir)
+    {
+        if (!FileList.IsEnabled || FileList.Items.Count == 0) return false;
+        int at = FileList.SelectedIndex;
+        at = at < 0 ? 0 : Math.Clamp(at + dir, 0, FileList.Items.Count - 1);
+        var row = FileList.Items[at];
+        FileList.SelectedItem = row;
+        FileList.ScrollIntoView(row);
+        FileList.UpdateLayout(); // la fila puede no existir todavía si estaba fuera de la vista
+        if (FileList.ItemContainerGenerator.ContainerFromItem(row) is UIElement item) item.Focus();
+        else FileList.Focus();
+        return true;
+    }
+
+    /// <summary>Tras elegir un año con el mouse, las flechas pasan a la lista de archivos.</summary>
+    void YearList_PreviewMouseLeftButtonUp(object sender, MouseButtonEventArgs e) =>
+        Dispatcher.BeginInvoke(() => { if (FilesView.IsVisible) FileList.Focus(); });
+
     void FileList_KeyDown(object sender, KeyEventArgs e)
     {
         if (e.Key == Key.Enter && Keyboard.Modifiers == ModifierKeys.Control) { Confirm_Click(sender, e); e.Handled = true; }

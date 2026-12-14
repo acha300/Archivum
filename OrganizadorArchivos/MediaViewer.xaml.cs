@@ -369,6 +369,14 @@ public partial class MediaViewer : UserControl
         return true;
     }
 
+    /// <summary>Flechas y AvPág/RePág: desplaza un documento o una hoja de cálculo; en un PDF pasa de página.</summary>
+    public void MoveDown(int dir, bool wholePage)
+    {
+        if (DocHost.Content is ScrollViewer doc)
+            doc.ScrollToVerticalOffset(doc.VerticalOffset + dir * (wholePage ? doc.ViewportHeight * 0.9 : 48));
+        else MovePage(dir);
+    }
+
     void PrevPage_Click(object sender, RoutedEventArgs e) => MovePage(-1);
     void NextPage_Click(object sender, RoutedEventArgs e) => MovePage(1);
 

@@ -5,7 +5,7 @@
         Title="Archivum" Height="740" Width="1360" MinWidth="1080" MinHeight="580"
         WindowStartupLocation="CenterScreen" FontFamily="Segoe UI" FontSize="13" Background="{DynamicResource WindowBg}"
         AllowDrop="True" PreviewDragOver="Window_PreviewDragOver" PreviewDrop="Window_PreviewDrop"
-        Closing="Window_Closing" MouseUp="Window_MouseUp" StateChanged="Window_StateChanged">
+        Closing="Window_Closing" PreviewKeyDown="Window_PreviewKeyDown" MouseUp="Window_MouseUp" StateChanged="Window_StateChanged">
     <!-- Sin la barra de título de Windows: el encabezado de la app hace de barra (se arrastra, doble clic maximiza) -->
     <WindowChrome.WindowChrome>
         <WindowChrome CaptionHeight="62" ResizeBorderThickness="6" CornerRadius="0"
@@ -156,7 +156,7 @@
                         <StackPanel Margin="14,16,14,14">
                             <TextBlock Text="{local:T 'YEAR', 'AÑO'}" Style="{StaticResource SectionTitle}"/>
                             <ListBox x:Name="YearList" DisplayMemberPath="Label" Background="Transparent" BorderThickness="0"
-                                     SelectionChanged="Filter_Changed">
+                                     SelectionChanged="Filter_Changed" PreviewMouseLeftButtonUp="YearList_PreviewMouseLeftButtonUp">
                                 <ListBox.ItemContainerStyle>
                                     <Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
                                         <Setter Property="Padding" Value="10,7"/>
