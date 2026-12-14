@@ -11,7 +11,7 @@
     <AssemblyName>Archivum</AssemblyName>
     <RootNamespace>OrganizadorArchivos</RootNamespace>
     <Product>Archivum</Product>
-    <Version>1.1.3</Version>
+    <Version>1.1.4</Version>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <ApplicationIcon>Assets\archivum.ico</ApplicationIcon>
   </PropertyGroup>
