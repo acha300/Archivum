@@ -17,34 +17,34 @@ public static class DocFile
     {
         [".pdf"] = ("pdf", "PDF"),
 
-        [".doc"] = ("word", "Documento de Word"), [".docx"] = ("word", "Documento de Word"),
-        [".docm"] = ("word", "Documento de Word"), [".dot"] = ("word", "Plantilla de Word"),
-        [".dotx"] = ("word", "Plantilla de Word"), [".rtf"] = ("word", "Documento RTF"),
-        [".odt"] = ("word", "Documento de texto (OpenDocument)"),
+        [".doc"] = ("word", L.T("Word document", "Documento de Word")), [".docx"] = ("word", L.T("Word document", "Documento de Word")),
+        [".docm"] = ("word", L.T("Word document", "Documento de Word")), [".dot"] = ("word", L.T("Word template", "Plantilla de Word")),
+        [".dotx"] = ("word", L.T("Word template", "Plantilla de Word")), [".rtf"] = ("word", L.T("RTF document", "Documento RTF")),
+        [".odt"] = ("word", L.T("Text document (OpenDocument)", "Documento de texto (OpenDocument)")),
 
-        [".xls"] = ("excel", "Hoja de Excel"), [".xlsx"] = ("excel", "Hoja de Excel"),
-        [".xlsm"] = ("excel", "Hoja de Excel"), [".xlsb"] = ("excel", "Hoja de Excel"),
-        [".xlt"] = ("excel", "Plantilla de Excel"), [".xltx"] = ("excel", "Plantilla de Excel"),
-        [".csv"] = ("excel", "Tabla CSV"), [".ods"] = ("excel", "Hoja de cálculo (OpenDocument)"),
+        [".xls"] = ("excel", L.T("Excel spreadsheet", "Hoja de Excel")), [".xlsx"] = ("excel", L.T("Excel spreadsheet", "Hoja de Excel")),
+        [".xlsm"] = ("excel", L.T("Excel spreadsheet", "Hoja de Excel")), [".xlsb"] = ("excel", L.T("Excel spreadsheet", "Hoja de Excel")),
+        [".xlt"] = ("excel", L.T("Excel template", "Plantilla de Excel")), [".xltx"] = ("excel", L.T("Excel template", "Plantilla de Excel")),
+        [".csv"] = ("excel", L.T("CSV table", "Tabla CSV")), [".ods"] = ("excel", L.T("Spreadsheet (OpenDocument)", "Hoja de cálculo (OpenDocument)")),
 
-        [".ppt"] = ("ppt", "Presentación de PowerPoint"), [".pptx"] = ("ppt", "Presentación de PowerPoint"),
-        [".pptm"] = ("ppt", "Presentación de PowerPoint"), [".pps"] = ("ppt", "Presentación de PowerPoint"),
-        [".ppsx"] = ("ppt", "Presentación de PowerPoint"), [".pot"] = ("ppt", "Plantilla de PowerPoint"),
-        [".potx"] = ("ppt", "Plantilla de PowerPoint"), [".odp"] = ("ppt", "Presentación (OpenDocument)"),
+        [".ppt"] = ("ppt", L.T("PowerPoint presentation", "Presentación de PowerPoint")), [".pptx"] = ("ppt", L.T("PowerPoint presentation", "Presentación de PowerPoint")),
+        [".pptm"] = ("ppt", L.T("PowerPoint presentation", "Presentación de PowerPoint")), [".pps"] = ("ppt", L.T("PowerPoint presentation", "Presentación de PowerPoint")),
+        [".ppsx"] = ("ppt", L.T("PowerPoint presentation", "Presentación de PowerPoint")), [".pot"] = ("ppt", L.T("PowerPoint template", "Plantilla de PowerPoint")),
+        [".potx"] = ("ppt", L.T("PowerPoint template", "Plantilla de PowerPoint")), [".odp"] = ("ppt", L.T("Presentation (OpenDocument)", "Presentación (OpenDocument)")),
 
-        [".pub"] = ("office", "Publicación de Publisher"), [".vsd"] = ("office", "Diagrama de Visio"),
-        [".vsdx"] = ("office", "Diagrama de Visio"), [".accdb"] = ("office", "Base de datos de Access"),
-        [".mdb"] = ("office", "Base de datos de Access"), [".one"] = ("office", "Bloc de OneNote"),
-        [".msg"] = ("office", "Correo de Outlook"),
+        [".pub"] = ("office", L.T("Publisher document", "Publicación de Publisher")), [".vsd"] = ("office", L.T("Visio diagram", "Diagrama de Visio")),
+        [".vsdx"] = ("office", L.T("Visio diagram", "Diagrama de Visio")), [".accdb"] = ("office", L.T("Access database", "Base de datos de Access")),
+        [".mdb"] = ("office", L.T("Access database", "Base de datos de Access")), [".one"] = ("office", L.T("OneNote notebook", "Bloc de OneNote")),
+        [".msg"] = ("office", L.T("Outlook email", "Correo de Outlook")),
 
-        [".glb"] = ("model3d", "Modelo 3D (GLB)"), [".gltf"] = ("model3d", "Modelo 3D (glTF)"),
-        [".fbx"] = ("model3d", "Modelo 3D (FBX)"), [".obj"] = ("model3d", "Modelo 3D (OBJ)"),
-        [".stl"] = ("model3d", "Modelo 3D (STL)"), [".ply"] = ("model3d", "Modelo 3D (PLY)"),
-        [".dae"] = ("model3d", "Modelo 3D (Collada)"), [".3ds"] = ("model3d", "Modelo 3D (3DS)"),
-        [".usd"] = ("model3d", "Modelo 3D (USD)"), [".usda"] = ("model3d", "Modelo 3D (USD)"),
-        [".usdc"] = ("model3d", "Modelo 3D (USD)"), [".usdz"] = ("model3d", "Modelo 3D (USDZ)"),
-        [".abc"] = ("model3d", "Modelo 3D (Alembic)"), [".x3d"] = ("model3d", "Modelo 3D (X3D)"),
-        [".wrl"] = ("model3d", "Modelo 3D (VRML)"),
+        [".glb"] = ("model3d", L.T("3D model (GLB)", "Modelo 3D (GLB)")), [".gltf"] = ("model3d", L.T("3D model (glTF)", "Modelo 3D (glTF)")),
+        [".fbx"] = ("model3d", L.T("3D model (FBX)", "Modelo 3D (FBX)")), [".obj"] = ("model3d", L.T("3D model (OBJ)", "Modelo 3D (OBJ)")),
+        [".stl"] = ("model3d", L.T("3D model (STL)", "Modelo 3D (STL)")), [".ply"] = ("model3d", L.T("3D model (PLY)", "Modelo 3D (PLY)")),
+        [".dae"] = ("model3d", L.T("3D model (Collada)", "Modelo 3D (Collada)")), [".3ds"] = ("model3d", L.T("3D model (3DS)", "Modelo 3D (3DS)")),
+        [".usd"] = ("model3d", L.T("3D model (USD)", "Modelo 3D (USD)")), [".usda"] = ("model3d", L.T("3D model (USD)", "Modelo 3D (USD)")),
+        [".usdc"] = ("model3d", L.T("3D model (USD)", "Modelo 3D (USD)")), [".usdz"] = ("model3d", L.T("3D model (USDZ)", "Modelo 3D (USDZ)")),
+        [".abc"] = ("model3d", L.T("3D model (Alembic)", "Modelo 3D (Alembic)")), [".x3d"] = ("model3d", L.T("3D model (X3D)", "Modelo 3D (X3D)")),
+        [".wrl"] = ("model3d", L.T("3D model (VRML)", "Modelo 3D (VRML)")),
     };
 
     /// <summary>"pdf", "word", "excel", "ppt", "office", "model3d" o null si no es de estos tipos.</summary>
@@ -230,13 +230,13 @@ public static class DocFile
                             { value += cell.ReadElementContentAsString(); }
                     }
                     if (type == "s" && int.TryParse(value, out var si) && si < shared.Count) value = shared[si];
-                    else if (type == "b") value = value == "1" ? "VERDADERO" : "FALSO";
+                    else if (type == "b") value = value == "1" ? L.T("TRUE", "VERDADERO") : L.T("FALSE", "FALSO");
                     else if (type is null or "n" && double.TryParse(value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var d))
                     {
                         if (style > 0 && d > -657435 && d < 2958466)
                         {
                             var dt = DateTime.FromOADate(d);
-                            value = style switch { 1 => dt.ToString("dd/MM/yyyy"), 2 => dt.ToString("HH:mm"), _ => dt.ToString("dd/MM/yyyy HH:mm") };
+                            value = style switch { 1 => dt.ToString(L.T("yyyy-MM-dd", "dd/MM/yyyy")), 2 => dt.ToString("HH:mm"), _ => dt.ToString(L.T("yyyy-MM-dd HH:mm", "dd/MM/yyyy HH:mm")) };
                         }
                         else value = Math.Round(d, 6).ToString(System.Globalization.CultureInfo.CurrentCulture);
                     }

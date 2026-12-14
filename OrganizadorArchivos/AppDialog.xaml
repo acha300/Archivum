@@ -1,6 +1,7 @@
 <Window x:Class="OrganizadorArchivos.AppDialog"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:OrganizadorArchivos"
         Title="Archivum" Width="440" SizeToContent="Height" WindowStartupLocation="CenterOwner"
         WindowStyle="None" AllowsTransparency="True" Background="Transparent" ResizeMode="NoResize"
         ShowInTaskbar="False" FontFamily="Segoe UI" FontSize="13" Foreground="{DynamicResource Text}"
@@ -32,7 +33,7 @@
             <DockPanel Background="Transparent" MouseLeftButtonDown="TitleBar_MouseLeftButtonDown">
                 <Button DockPanel.Dock="Right" Width="40" Height="34" Margin="0" Padding="0"
                         Background="Transparent" BorderThickness="0" Cursor="Hand" Focusable="False"
-                        Click="Close_Click" ToolTip="Cerrar">
+                        Click="Close_Click" ToolTip="{local:T 'Close', 'Cerrar'}">
                     <Button.Template>
                         <ControlTemplate TargetType="Button">
                             <Border x:Name="Bd" Background="Transparent" CornerRadius="0,10,0,0">

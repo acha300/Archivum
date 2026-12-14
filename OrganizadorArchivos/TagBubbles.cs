@@ -447,7 +447,7 @@ public class TagBubbles : FrameworkElement
 
         if (bubbles.Count == 0)
         {
-            var ft = new FormattedText("Aún no hay etiquetas.\nCrea una abajo y aparecerá aquí.", CultureInfo.CurrentUICulture,
+            var ft = new FormattedText(L.T("No tags yet.\nCreate one below and it will appear here.", "Aún no hay etiquetas.\nCrea una abajo y aparecerá aquí."), CultureInfo.CurrentUICulture,
                 FlowDirection.LeftToRight, FaceNormal, 14, muted, ppd) { TextAlignment = TextAlignment.Center };
             dc.DrawText(ft, new Point(ActualWidth / 2, ActualHeight / 2 - ft.Height / 2));
             return;
@@ -468,14 +468,14 @@ public class TagBubbles : FrameworkElement
             var fg = IsLight(b.Tag.Color) ? new SolidColorBrush(Color.FromRgb(0x11, 0x18, 0x27)) : Brushes.White;
             // Las chicas llevan solo el nombre, con letra más pequeña
             double size = NameSize(b);
-            var name = new FormattedText(b.Tag.Name, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, Face, size, fg, ppd)
+            var name = new FormattedText(b.Tag.Label, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, Face, size, fg, ppd)
             {
                 MaxTextWidth = NameWidth(b),
                 MaxLineCount = 1,
                 Trimming = TextTrimming.CharacterEllipsis,
                 TextAlignment = TextAlignment.Center,
             };
-            var count = new FormattedText(b.Count == 1 ? "1 elemento" : $"{b.Count} elementos", CultureInfo.CurrentUICulture,
+            var count = new FormattedText(b.Count == 1 ? L.T("1 item", "1 elemento") : L.T($"{b.Count} items", $"{b.Count} elementos"), CultureInfo.CurrentUICulture,
                 FlowDirection.LeftToRight, FaceNormal, Math.Max(9, size * 0.68), fg, ppd)
             {
                 MaxTextWidth = b.R * 1.6,
@@ -498,7 +498,7 @@ public class TagBubbles : FrameworkElement
         // Nombre de la burbuja bajo el mouse si es muy chica para llevar texto
         if (hovered is { } hb && NameTrimmed(hb, ppd))
         {
-            var ft = new FormattedText(hb.Tag.Name, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, Face, 12, textBrush, ppd);
+            var ft = new FormattedText(hb.Tag.Label, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, Face, 12, textBrush, ppd);
             var at = new Point(hb.P.X - ft.Width / 2, hb.P.Y - hb.R - ft.Height - 6);
             var bg = TryFindResource("Card") as Brush ?? Brushes.Black;
             dc.DrawRoundedRectangle(bg, new Pen(TryFindResource("Line") as Brush ?? Brushes.Gray, 1),
@@ -513,7 +513,7 @@ public class TagBubbles : FrameworkElement
     /// <summary>¿El nombre no cabe entero dentro de la burbuja? (entonces se muestra completo al pasar el mouse)</summary>
     static bool NameTrimmed(Bubble b, double ppd)
     {
-        var ft = new FormattedText(b.Tag.Name, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, Face, NameSize(b), Brushes.White, ppd);
+        var ft = new FormattedText(b.Tag.Label, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, Face, NameSize(b), Brushes.White, ppd);
         return ft.Width > NameWidth(b);
     }
 
@@ -590,7 +590,7 @@ public class TagBubbles : FrameworkElement
         legendRows.Clear();
         double w = ActualWidth, h = ActualHeight;
         var sorted = bubbles.Where(b => b.Count > 0).Select(b => (b.Tag, b.Count))
-            .OrderByDescending(i => i.Count).ThenBy(i => i.Tag.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
+            .OrderByDescending(i => i.Count).ThenBy(i => i.Tag.Label, StringComparer.CurrentCultureIgnoreCase).ToList();
         // Se alternan grandes y chicas para que las porciones finas (y sus nombres) queden repartidas
         // alrededor del anillo y las líneas no se amontonen de un solo lado
         var items = new List<(FileTag Tag, int Count)>();
@@ -614,7 +614,7 @@ public class TagBubbles : FrameworkElement
         {
             dc.DrawEllipse(null, new Pen(muted, 2) { DashStyle = DashStyles.Dash }, c, r, r);
             dc.DrawEllipse(null, new Pen(muted, 2) { DashStyle = DashStyles.Dash }, c, inner, inner);
-            var ft = new FormattedText("Ninguna etiqueta\ntiene elementos todavía.", CultureInfo.CurrentUICulture,
+            var ft = new FormattedText(L.T("No tag\nhas items yet.", "Ninguna etiqueta\ntiene elementos todavía."), CultureInfo.CurrentUICulture,
                 FlowDirection.LeftToRight, FaceNormal, 13, muted, ppd) { TextAlignment = TextAlignment.Center };
             dc.DrawText(ft, new Point(c.X, c.Y - ft.Height / 2));
             return;
@@ -667,7 +667,7 @@ public class TagBubbles : FrameworkElement
         // Centro del anillo: total, o la etiqueta bajo el mouse / elegida
         var focusSlice = slices.FirstOrDefault(s => s.Tag.Id == focusId);
         string big = focusSlice != null ? $"{Math.Round(100.0 * focusSlice.Count / total)}%" : total.ToString();
-        string small = focusSlice != null ? focusSlice.Tag.Name : (total == 1 ? "elemento" : "elementos");
+        string small = focusSlice != null ? focusSlice.Tag.Label : (total == 1 ? L.T("item", "elemento") : L.T("items", "elementos"));
         var bigText = new FormattedText(big, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, Face,
             Math.Clamp(inner * 0.42, 14, 34), textBrush, ppd);
         var smallText = new FormattedText(small, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, FaceNormal,
@@ -721,7 +721,7 @@ public class TagBubbles : FrameworkElement
             dc.DrawLine(pen, elbow, end);
             dc.DrawEllipse(color, null, l.Edge, 2.2, 2.2);
 
-            var name = new FormattedText(s.Tag.Name, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight,
+            var name = new FormattedText(s.Tag.Label, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight,
                 isFocus ? Face : FaceNormal, 12.5, textBrush, ppd)
             { MaxTextWidth = Math.Max(30, (l.Right ? w - endX : endX) - 70), MaxLineCount = 1, Trimming = TextTrimming.CharacterEllipsis };
             var info = new FormattedText($"{s.Count} · {Math.Round(100.0 * s.Count / total)}%", CultureInfo.CurrentUICulture,

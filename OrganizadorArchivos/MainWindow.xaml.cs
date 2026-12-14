@@ -27,7 +27,7 @@ public partial class MainWindow : Window
         DupsView.Changed += SetDupsBadge;
         DarkModeItem.IsChecked = Theme.Current.IsDark;
         Loaded += (_, _) => Init();
-        Closed += (_, _) => EnsureExit();
+        Closed += (_, _) => { if (reopen) Reopen(); EnsureExit(); };
     }
 
     /// <summary>
@@ -42,7 +42,7 @@ public partial class MainWindow : Window
         (GridViewColumn col, double min, double share)[] cols =
         {
             (ColName, 220, 0.30), (ColFolder, 100, 0.15), (ColYear, 50, 0),
-            (ColTags, 150, 0.55), (ColDate, 120, 0), (ColSize, 76, 0),
+            (ColTags, 150, 0.55), (ColDate, 136, 0), (ColSize, 76, 0),
         };
         double available = FileList.ActualWidth - 26; // barra de desplazamiento y márgenes de la fila
         double minTotal = cols.Sum(c => c.min);
@@ -71,7 +71,7 @@ public partial class MainWindow : Window
         var b = SystemParameters.WindowNonClientFrameThickness;
         RootGrid.Margin = max ? new Thickness(b.Left, b.Left, b.Right, b.Bottom) : new Thickness(0);
         MaxButton.Content = max ? "" : "";
-        MaxButton.ToolTip = max ? "Restaurar" : "Maximizar";
+        MaxButton.ToolTip = max ? L.T("Restore", "Restaurar") : L.T("Maximize", "Maximizar");
     }
 
     // ---------- Ajustes ----------
@@ -82,6 +82,9 @@ public partial class MainWindow : Window
         SettingsMenu.PlacementTarget = SettingsButton;
         DarkModeItem.IsChecked = Theme.Current.IsDark;
         SuggestItem.IsChecked = suggestionsOn;
+        LanguageItem.InputGestureText = L.T("English", "Español"); // el actual, a la derecha
+        EnglishItem.IsChecked = !L.Spanish; // solo el elegido lleva ✓
+        SpanishItem.IsChecked = L.Spanish;
         SettingsMenu.IsOpen = true;
     }
 
@@ -103,7 +106,33 @@ public partial class MainWindow : Window
         cfg.TagSuggestions = suggestionsOn;
         try { cfg.Save(); } catch { /* no es grave si no se guarda */ }
         UpdateSuggestions(SelectedRows());
-        StatusText.Text = suggestionsOn ? "Etiquetas sugeridas activadas." : "Etiquetas sugeridas desactivadas.";
+        StatusText.Text = suggestionsOn ? L.T("Suggested tags turned on.", "Etiquetas sugeridas activadas.") : L.T("Suggested tags turned off.", "Etiquetas sugeridas desactivadas.");
+    }
+
+    // ---------- Idioma ----------
+
+    bool reopen;
+
+    void English_Click(object sender, RoutedEventArgs e) => SetLanguage("en");
+    void Spanish_Click(object sender, RoutedEventArgs e) => SetLanguage("es");
+
+    /// <summary>Guarda el idioma y vuelve a abrir la app: los textos se leen una sola vez, al abrir.</summary>
+    void SetLanguage(string language)
+    {
+        if ((language == "es") == L.Spanish || isCopying) return;
+        var cfg = AppConfig.Load();
+        cfg.Language = language;
+        try { cfg.Save(); }
+        catch (Exception ex) { ShowError(L.T("The language could not be saved.", "No se pudo guardar el idioma."), ex); return; }
+        reopen = true;
+        Close();
+    }
+
+    /// <summary>Se llama con la ventana ya cerrada y todo guardado, para que no haya dos a la vez usando la biblioteca.</summary>
+    static void Reopen()
+    {
+        try { Process.Start(new ProcessStartInfo(Environment.ProcessPath!) { UseShellExecute = true }); }
+        catch { /* si no se pudo, el idioma ya quedó guardado para la próxima vez */ }
     }
 
     // ---------- Inicio y carpeta principal ----------
@@ -117,8 +146,8 @@ public partial class MainWindow : Window
         if (string.IsNullOrEmpty(root) || !Directory.Exists(root))
         {
             AppDialog.Show(this,
-                "¡Bienvenido!\n\nElige la carpeta donde se guardarán tus archivos: puede ser una que ya tengas o una nueva, con el nombre que quieras.\n" +
-                $"Dentro se organizan por año (por ejemplo, {DateTime.Now.Year}).",
+                L.T("Welcome!\n\nChoose the folder where your files will be stored: it can be one you already have or a new one, with any name you like.\n", "¡Bienvenido!\n\nElige la carpeta donde se guardarán tus archivos: puede ser una que ya tengas o una nueva, con el nombre que quieras.\n") +
+                L.T($"Inside it, files are organized by year (for example, {DateTime.Now.Year}).", $"Dentro se organizan por año (por ejemplo, {DateTime.Now.Year})."),
                 "Archivum", MessageBoxButton.OK, MessageBoxImage.Information);
             root = PickFolder(firstTime: true);
             if (root == null) { Close(); return; }
@@ -136,13 +165,13 @@ public partial class MainWindow : Window
     {
         while (true)
         {
-            var dlg = new OpenFolderDialog { Title = "Elige la carpeta principal" };
+            var dlg = new OpenFolderDialog { Title = L.T("Choose the main folder", "Elige la carpeta principal") };
             if (dlg.ShowDialog(this) != true) return null;
             try
             {
                 if (ResolveRoot(dlg.FolderName) is { } root) return root;
             }
-            catch (Exception ex) { ShowError("No se pudo usar esa carpeta.", ex); }
+            catch (Exception ex) { ShowError(L.T("That folder could not be used.", "No se pudo usar esa carpeta."), ex); }
             if (!firstTime) return null;
         }
     }
@@ -153,19 +182,19 @@ public partial class MainWindow : Window
         if (LibraryService.FindExisting(chosen) is { } existing) return existing;
 
         if (LibraryService.FindParentLibrary(chosen) is { } parent)
-            return AppDialog.Show(this, $"Esa carpeta ya es parte de esta biblioteca:\n\n{parent}\n\n¿Quieres abrir la biblioteca?",
-                "Carpeta principal", MessageBoxButton.YesNo, MessageBoxImage.Question, "Abrir", "Cancelar") == MessageBoxResult.Yes ? parent : null;
+            return AppDialog.Show(this, L.T($"That folder is already part of this library:\n\n{parent}\n\nDo you want to open the library?", $"Esa carpeta ya es parte de esta biblioteca:\n\n{parent}\n\n¿Quieres abrir la biblioteca?"),
+                L.T("Main folder", "Carpeta principal"), MessageBoxButton.YesNo, MessageBoxImage.Question, L.T("Open", "Abrir"), L.T("Cancel", "Cancelar")) == MessageBoxResult.Yes ? parent : null;
 
         var inside = Path.Combine(chosen, name);
         if (!LibraryService.CanUseDirectly(chosen))
-            return AppDialog.Show(this, $"{chosen}\n\nEs un disco entero o una carpeta general de Windows, así que tus archivos irán en una carpeta «{name}» dentro de ella.",
-                "Carpeta principal", MessageBoxButton.OKCancel, MessageBoxImage.Information, $"Crear «{name}»", "Cancelar") == MessageBoxResult.OK ? inside : null;
+            return AppDialog.Show(this, L.T($"{chosen}\n\nThis is a whole disk or a general Windows folder, so your files will go in a folder named “{name}” inside it.", $"{chosen}\n\nEs un disco entero o una carpeta general de Windows, así que tus archivos irán en una carpeta «{name}» dentro de ella."),
+                L.T("Main folder", "Carpeta principal"), MessageBoxButton.OKCancel, MessageBoxImage.Information, L.T($"Create “{name}”", $"Crear «{name}»"), L.T("Cancel", "Cancelar")) == MessageBoxResult.OK ? inside : null;
 
         var note = Directory.EnumerateFileSystemEntries(chosen).Any()
-            ? "\n\nLo que ya tiene no se mueve ni se borra. En la app solo verás lo que esté en carpetas de año (como «2026»); lo demás puedes subirlo cuando quieras."
+            ? L.T("\n\nWhat is already there will not be moved or deleted. The app only shows what is in year folders (such as “2026”); you can add the rest whenever you want.", "\n\nLo que ya tiene no se mueve ni se borra. En la app solo verás lo que esté en carpetas de año (como «2026»); lo demás puedes subirlo cuando quieras.")
             : "";
-        return AppDialog.Show(this, $"{chosen}\n\n¿Usar esta carpeta como principal, o crear una carpeta «{name}» dentro de ella?{note}",
-                "Carpeta principal", MessageBoxButton.YesNoCancel, MessageBoxImage.Question, "Usar esta carpeta", $"Crear «{name}»") switch
+        return AppDialog.Show(this, L.T($"{chosen}\n\nUse this as the main folder, or create a folder named “{name}” inside it?{note}", $"{chosen}\n\n¿Usar esta carpeta como principal, o crear una carpeta «{name}» dentro de ella?{note}"),
+                L.T("Main folder", "Carpeta principal"), MessageBoxButton.YesNoCancel, MessageBoxImage.Question, L.T("Use this folder", "Usar esta carpeta"), L.T($"Create “{name}”", $"Crear «{name}»")) switch
         {
             MessageBoxResult.Yes => chosen,
             MessageBoxResult.No => inside,
@@ -189,7 +218,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            ShowError("No se pudo abrir la carpeta.", ex);
+            ShowError(L.T("The folder could not be opened.", "No se pudo abrir la carpeta."), ex);
             return;
         }
         RootText.Text = svc.Root;
@@ -305,7 +334,7 @@ public partial class MainWindow : Window
         Preview.Release();
         watcher?.Dispose(); // que los cambios en el disco no hagan revisar la carpeta a la mitad
         watcher = null;
-        SetBusy(true, "Trasladando la carpeta principal...");
+        SetBusy(true, L.T("Transferring the main folder...", "Trasladando la carpeta principal..."));
         try
         {
             w.Owner = this;
@@ -315,7 +344,7 @@ public partial class MainWindow : Window
 
         if (w.NewRoot != null) OpenLibrary(w.NewRoot);
         else if (svc != null) { WatchFolder(svc.Root); StartHashing(); }
-        if (svc != null) StatusText.Text = w.NewRoot != null ? $"Carpeta principal: {svc.Root}" : StatusText.Text;
+        if (svc != null) StatusText.Text = w.NewRoot != null ? L.T($"Main folder: {svc.Root}", $"Carpeta principal: {svc.Root}") : StatusText.Text;
     }
 
     /// <summary>Al abrir la app: si quedó un traslado a medias, ofrecer retomarlo.</summary>
@@ -334,17 +363,17 @@ public partial class MainWindow : Window
                 try { cfg.Save(); } catch { }
             }
             else
-                AppDialog.Show(this, $"Hay un traslado de la carpeta principal sin terminar, pero no se encuentra el destino:\n\n{dest}\n\n" +
-                    "Conecta ese disco y vuelve a abrir la app para retomarlo.", "Traslado pendiente",
+                AppDialog.Show(this, L.T($"There is an unfinished transfer of the main folder, but the destination cannot be found:\n\n{dest}\n\n", $"Hay un traslado de la carpeta principal sin terminar, pero no se encuentra el destino:\n\n{dest}\n\n") +
+                    L.T("Connect that disk and reopen the app to resume it.", "Conecta ese disco y vuelve a abrir la app para retomarlo."), L.T("Pending transfer", "Traslado pendiente"),
                     MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }
         string msg = j.Phase == MoveJournal.PhaseVerified
-            ? $"El traslado a\n{j.Dest}\nya está copiado y verificado, pero falta decidir si se borra el origen:\n{j.Source}"
-            : $"Hay un traslado de la carpeta principal sin terminar:\n\n{j.Source}\n→ {j.Dest}\n\n" +
-              $"{j.VerifiedCount:N0} de {j.Files.Count:N0} archivos ya están copiados y verificados. Al retomarlo no se repite ni se pierde nada.";
-        if (AppDialog.Show(this, msg, "Traslado pendiente", MessageBoxButton.YesNo, MessageBoxImage.Question,
-                "Retomar", "Más tarde") == MessageBoxResult.Yes)
+            ? L.T($"The transfer to\n{j.Dest}\nis copied and verified, but you still need to decide whether to delete the source:\n{j.Source}", $"El traslado a\n{j.Dest}\nya está copiado y verificado, pero falta decidir si se borra el origen:\n{j.Source}")
+            : L.T($"There is an unfinished transfer of the main folder:\n\n{j.Source}\n→ {j.Dest}\n\n", $"Hay un traslado de la carpeta principal sin terminar:\n\n{j.Source}\n→ {j.Dest}\n\n") +
+              L.T($"{j.VerifiedCount:N0} of {j.Files.Count:N0} files are already copied and verified. Resuming does not repeat or lose anything.", $"{j.VerifiedCount:N0} de {j.Files.Count:N0} archivos ya están copiados y verificados. Al retomarlo no se repite ni se pierde nada.");
+        if (AppDialog.Show(this, msg, L.T("Pending transfer", "Traslado pendiente"), MessageBoxButton.YesNo, MessageBoxImage.Question,
+                L.T("Resume", "Retomar"), L.T("Later", "Más tarde")) == MessageBoxResult.Yes)
             RunMove(MoveRootWindow.Resume(j));
     }
 
@@ -355,7 +384,7 @@ public partial class MainWindow : Window
         if (svc == null) return;
 
         var selectedYear = (YearList.SelectedItem as YearItem)?.Year;
-        var years = new List<YearItem> { new(null, "Todos los años") };
+        var years = new List<YearItem> { new(null, L.T("All years", "Todos los años")) };
         years.AddRange(svc.Data.Years.OrderBy(y => y).Select(y => new YearItem(y, y.ToString())));
         reloadingSidebar = true;
         YearList.ItemsSource = years;
@@ -364,7 +393,7 @@ public partial class MainWindow : Window
 
         var checkedIds = tagFilters.Where(t => t.IsChecked).Select(t => t.FileTag.Id).ToHashSet();
         tagFilters = svc.Data.Tags
-            .OrderBy(t => t.Name, StringComparer.CurrentCultureIgnoreCase)
+            .OrderBy(t => t.Label, StringComparer.CurrentCultureIgnoreCase)
             .Select(t => new TagChoice(t, checkedIds.Contains(t.Id)))
             .ToList();
         TagFilterList.ItemsSource = tagFilters;
@@ -398,14 +427,14 @@ public partial class MainWindow : Window
 
         List<FileTag> TagsOf(IEnumerable<string> ids) =>
             ids.Where(tagsById.ContainsKey).Select(id => tagsById[id])
-               .OrderBy(t => t.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
+               .OrderBy(t => t.Label, StringComparer.CurrentCultureIgnoreCase).ToList();
 
         bool Matches(string name, List<string> tagIds, string? note = null) =>
             required.All(tagIds.Contains)
             && (q.Length == 0
                 || name.Contains(q, StringComparison.CurrentCultureIgnoreCase)
                 || (note != null && note.Contains(q, StringComparison.CurrentCultureIgnoreCase))
-                || tagIds.Any(id => tagsById.TryGetValue(id, out var t) && t.Name.Contains(q, StringComparison.CurrentCultureIgnoreCase)));
+                || tagIds.Any(id => tagsById.TryGetValue(id, out var t) && t.Label.Contains(q, StringComparison.CurrentCultureIgnoreCase)));
 
         // Cuántos archivos hay dentro de cada carpeta (contando subcarpetas)
         var counts = new Dictionary<string, int>();
@@ -496,21 +525,21 @@ public partial class MainWindow : Window
         FileList.ItemsSource = rows;
         UpdateBreadcrumb();
 
-        EmptyText.Text = showNew ? (searching ? "No se encontró nada con esos filtros." : "¡Todo está confirmado! No hay nada nuevo.")
-            : searching ? "No se encontró nada con esos filtros."
-            : locPath.Length > 0 ? "Esta carpeta está vacía."
-            : "No hay archivos aquí.\nArrastra archivos o carpetas a esta ventana, o usa los botones «Subir».";
+        EmptyText.Text = showNew ? (searching ? L.T("Nothing matches those filters.", "No se encontró nada con esos filtros.") : L.T("Everything is confirmed! Nothing new here.", "¡Todo está confirmado! No hay nada nuevo."))
+            : searching ? L.T("Nothing matches those filters.", "No se encontró nada con esos filtros.")
+            : locPath.Length > 0 ? L.T("This folder is empty.", "Esta carpeta está vacía.")
+            : L.T("No files here.\nDrag files or folders into this window, or use the “Add” buttons.", "No hay archivos aquí.\nArrastra archivos o carpetas a esta ventana, o usa los botones «Subir».");
         EmptyText.Visibility = rows.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
 
         string Plural(int n, string one, string many) => n == 1 ? $"1 {one}" : $"{n} {many}";
-        var what = $"{Plural(folderRows.Count, "carpeta", "carpetas")} · {Plural(fileRows.Count, "archivo", "archivos")}";
+        var what = L.T($"{Plural(folderRows.Count, "folder", "folders")} · {Plural(fileRows.Count, "file", "files")}", $"{Plural(folderRows.Count, "carpeta", "carpetas")} · {Plural(fileRows.Count, "archivo", "archivos")}");
         StatusText.Text = showNew
-            ? $"Nuevos: {what} · ponles etiquetas y pulsa «Confirmar» para que salgan de aquí"
+            ? L.T($"New: {what} · tag them and press “Confirm” to move them out of here", $"Nuevos: {what} · ponles etiquetas y pulsa «Confirmar» para que salgan de aquí")
             : searching
-            ? $"Resultados: {what} (de {svc.Data.Files.Count} archivos en total)"
-            : $"{what} aquí · {svc.Data.Files.Count} archivos en total";
+            ? L.T($"Results: {what} (of {svc.Data.Files.Count} files in total)", $"Resultados: {what} (de {svc.Data.Files.Count} archivos en total)")
+            : L.T($"{what} here · {svc.Data.Files.Count} files in total", $"{what} aquí · {svc.Data.Files.Count} archivos en total");
         int hidden = includeArchived ? 0 : svc.Data.Files.Count(f => f.Archived);
-        if (hidden > 0) StatusText.Text += hidden == 1 ? " · 1 archivado oculto" : $" · {hidden} archivados ocultos";
+        if (hidden > 0) StatusText.Text += hidden == 1 ? L.T(" · 1 archived file hidden", " · 1 archivado oculto") : L.T($" · {hidden} archived files hidden", $" · {hidden} archivados ocultos");
     }
 
     // ---------- Archivar ----------
@@ -529,10 +558,10 @@ public partial class MainWindow : Window
         var files = rows.Where(r => !r.IsFolder).ToList();
         bool unarchive = files.Count > 0 && files.All(r => r.IsArchived);
         ArchiveButton.IsEnabled = files.Count > 0;
-        ArchiveButtonText.Text = unarchive ? "Desarchivar" : "Archivar";
-        ArchiveButton.ToolTip = files.Count == 0 ? "Las carpetas no se archivan"
-            : unarchive ? "Volver a mostrarlo en la app"
-            : "Ocultarlo en la app sin moverlo ni borrarlo (sigue visible en el Explorador de Windows)";
+        ArchiveButtonText.Text = unarchive ? L.T("Unarchive", "Desarchivar") : L.T("Archive", "Archivar");
+        ArchiveButton.ToolTip = files.Count == 0 ? L.T("Folders cannot be archived", "Las carpetas no se archivan")
+            : unarchive ? L.T("Show it in the app again", "Volver a mostrarlo en la app")
+            : L.T("Hide it in the app without moving or deleting it (still visible in File Explorer)", "Ocultarlo en la app sin moverlo ni borrarlo (sigue visible en el Explorador de Windows)");
     }
 
     void Archive_Click(object sender, RoutedEventArgs e)
@@ -553,10 +582,10 @@ public partial class MainWindow : Window
             {
                 // Que nadie confíe en archivar para proteger algo
                 if (AppDialog.Show(this,
-                        "Archivar oculta los archivos solo dentro de Archivum: no los mueve, no los borra y no los protege.\n\n" +
-                        "Cualquier persona con acceso a la carpeta puede verlos en el Explorador de Windows.\n\n" +
-                        "Para volver a verlos aquí, marca «Incluir archivados» en la barra de la izquierda.",
-                        "Archivar", MessageBoxButton.OKCancel, MessageBoxImage.Information, "Archivar", "Cancelar") != MessageBoxResult.OK)
+                        L.T("Archiving only hides files inside Archivum: it does not move, delete or protect them.\n\n", "Archivar oculta los archivos solo dentro de Archivum: no los mueve, no los borra y no los protege.\n\n") +
+                        L.T("Anyone with access to the folder can see them in File Explorer.\n\n", "Cualquier persona con acceso a la carpeta puede verlos en el Explorador de Windows.\n\n") +
+                        L.T("To see them here again, check “Include archived” in the left sidebar.", "Para volver a verlos aquí, marca «Incluir archivados» en la barra de la izquierda."),
+                        L.T("Archive", "Archivar"), MessageBoxButton.OKCancel, MessageBoxImage.Information, L.T("Archive", "Archivar"), L.T("Cancel", "Cancelar")) != MessageBoxResult.OK)
                     return;
                 cfg.ArchiveInfoShown = true;
                 try { cfg.Save(); } catch { /* no es grave */ }
@@ -568,16 +597,16 @@ public partial class MainWindow : Window
         if (changed > 0)
         {
             try { svc.Save(); }
-            catch (Exception ex) { ShowError("No se pudieron guardar los cambios.", ex); }
+            catch (Exception ex) { ShowError(L.T("The changes could not be saved.", "No se pudieron guardar los cambios."), ex); }
         }
         var keys = SelectedRows().Select(StayKey).ToHashSet();
         RefreshKeepingSelection(keys);
         UpdateDriveInfo();
-        string n(int c) => c == 1 ? "1 archivo" : $"{c} archivos";
-        StatusText.Text = (changed == 0 ? "No cambió nada."
-                : archive ? $"{n(changed)} archivado{(changed == 1 ? "" : "s")}: ya no sale{(changed == 1 ? "" : "n")} en las vistas ({(changed == 1 ? "sigue" : "siguen")} en su carpeta y en el Explorador)."
-                : $"{n(changed)} desarchivado{(changed == 1 ? "" : "s")}.")
-            + (folders > 0 ? $" Se omitieron {folders} carpeta{(folders == 1 ? "" : "s")}: las carpetas no se archivan." : "");
+        string n(int c) => c == 1 ? L.T("1 file", "1 archivo") : L.T($"{c} files", $"{c} archivos");
+        StatusText.Text = (changed == 0 ? L.T("Nothing changed.", "No cambió nada.")
+                : archive ? L.T($"{n(changed)} archived: no longer shown in the views (still in {(changed == 1 ? "its" : "their")} folder and in File Explorer).", $"{n(changed)} archivado{(changed == 1 ? "" : "s")}: ya no sale{(changed == 1 ? "" : "n")} en las vistas ({(changed == 1 ? "sigue" : "siguen")} en su carpeta y en el Explorador).")
+                : L.T($"{n(changed)} unarchived.", $"{n(changed)} desarchivado{(changed == 1 ? "" : "s")}."))
+            + (folders > 0 ? L.T($" Skipped {folders} folder{(folders == 1 ? "" : "s")}: folders cannot be archived.", $" Se omitieron {folders} carpeta{(folders == 1 ? "" : "s")}: las carpetas no se archivan.") : "");
     }
 
     // ---------- Nuevos (sin etiquetas) ----------
@@ -623,7 +652,7 @@ public partial class MainWindow : Window
         var ready = rows.Where(r => r.Tags.Count > 0).ToList();
         if (ready.Count == 0)
         {
-            StatusText.Text = "Ponle al menos una etiqueta antes de confirmar.";
+            StatusText.Text = L.T("Add at least one tag before confirming.", "Ponle al menos una etiqueta antes de confirmar.");
             return;
         }
         // Recordar dónde estaba, para seleccionar el siguiente y seguir rápido
@@ -636,7 +665,7 @@ public partial class MainWindow : Window
             else r.Entry!.Pending = false;
         }
         try { svc.Save(); }
-        catch (Exception ex) { ShowError("No se pudieron guardar los cambios.", ex); }
+        catch (Exception ex) { ShowError(L.T("The changes could not be saved.", "No se pudieron guardar los cambios."), ex); }
         ReloadSidebar();
         if (!showNew) RefreshKeepingSelection(SelectedRows().Select(StayKey).ToHashSet()); // fuera de «Nuevos» sigue seleccionado
         else Refresh();
@@ -650,8 +679,8 @@ public partial class MainWindow : Window
             (FileList.ItemContainerGenerator.ContainerFromItem(next) as UIElement)?.Focus();
         }
         int skipped = rows.Count - ready.Count;
-        StatusText.Text = (ready.Count == 1 ? $"«{ready[0].Name}» confirmado." : $"{ready.Count} elementos confirmados.")
-            + (skipped > 0 ? $" {skipped} sin etiquetas siguen en «Nuevos»." : "");
+        StatusText.Text = (ready.Count == 1 ? L.T($"“{ready[0].Name}” confirmed.", $"«{ready[0].Name}» confirmado.") : L.T($"{ready.Count} items confirmed.", $"{ready.Count} elementos confirmados."))
+            + (skipped > 0 ? L.T($" {skipped} without tags remain in “New”.", $" {skipped} sin etiquetas siguen en «Nuevos».") : "");
     }
 
     void NewItems_Click(object sender, RoutedEventArgs e)
@@ -673,13 +702,13 @@ public partial class MainWindow : Window
         {
             Breadcrumb.ItemsSource = new List<Crumb>
             {
-                new(sidebarYear?.ToString() ?? "Todos los años", sidebarYear, "", true, false),
-                new("Nuevos", sidebarYear, "", false, true),
+                new(sidebarYear?.ToString() ?? L.T("All years", "Todos los años"), sidebarYear, "", true, false),
+                new(L.T("New", "Nuevos"), sidebarYear, "", false, true),
             };
             BackButton.IsEnabled = true;
             return;
         }
-        if (sidebarYear == null) crumbs.Add(("Todos los años", null, ""));
+        if (sidebarYear == null) crumbs.Add((L.T("All years", "Todos los años"), null, ""));
         if (locYear is int y)
         {
             crumbs.Add((y.ToString(), y, ""));
@@ -772,14 +801,14 @@ public partial class MainWindow : Window
     {
         if (svc == null) return;
         int next = svc.Data.Years.Count == 0 ? DateTime.Now.Year : svc.Data.Years.Max() + 1;
-        if (AppDialog.Show(this, $"¿Agregar el año {next}?\nSe creará la carpeta «{next}».", "Agregar año",
-                MessageBoxButton.YesNo, MessageBoxImage.Question, "Agregar", "Cancelar") != MessageBoxResult.Yes) return;
+        if (AppDialog.Show(this, L.T($"Add the year {next}?\nThe folder “{next}” will be created.", $"¿Agregar el año {next}?\nSe creará la carpeta «{next}»."), L.T("Add year", "Agregar año"),
+                MessageBoxButton.YesNo, MessageBoxImage.Question, L.T("Add", "Agregar"), L.T("Cancel", "Cancelar")) != MessageBoxResult.Yes) return;
         try
         {
             svc.AddYear(next);
             svc.Save();
         }
-        catch (Exception ex) { ShowError("No se pudo agregar el año.", ex); }
+        catch (Exception ex) { ShowError(L.T("The year could not be added.", "No se pudo agregar el año."), ex); }
         ReloadSidebar();
     }
 
@@ -790,14 +819,14 @@ public partial class MainWindow : Window
     void Upload_Click(object sender, RoutedEventArgs e)
     {
         if (svc == null) return;
-        var dlg = new OpenFileDialog { Multiselect = true, Title = "Elige los archivos que quieres subir" };
+        var dlg = new OpenFileDialog { Multiselect = true, Title = L.T("Choose the files you want to add", "Elige los archivos que quieres subir") };
         if (dlg.ShowDialog(this) == true) _ = ImportPaths(dlg.FileNames);
     }
 
     void UploadFolder_Click(object sender, RoutedEventArgs e)
     {
         if (svc == null) return;
-        var dlg = new OpenFolderDialog { Multiselect = true, Title = "Elige la carpeta (o carpetas) que quieres subir" };
+        var dlg = new OpenFolderDialog { Multiselect = true, Title = L.T("Choose the folder (or folders) you want to add", "Elige la carpeta (o carpetas) que quieres subir") };
         if (dlg.ShowDialog(this) == true) _ = ImportPaths(dlg.FolderNames);
     }
 
@@ -839,7 +868,7 @@ public partial class MainWindow : Window
         SaveNote(); // por si se estaba escribiendo una nota
         if (!isCopying) { StopHashing(); return; }
         e.Cancel = true;
-        AppDialog.Show(this, "Espera a que termine de copiar los archivos.", "Copiando",
+        AppDialog.Show(this, L.T("Wait until the files finish copying.", "Espera a que termine de copiar los archivos."), L.T("Copying", "Copiando"),
             MessageBoxButton.OK, MessageBoxImage.Information);
     }
 
@@ -856,15 +885,15 @@ public partial class MainWindow : Window
         var inside = folders.Where(lib.IsInLibrary).ToList();
         if (inside.Count > 0)
         {
-            AppDialog.Show(this, $"No se puede subir la carpeta «{Path.GetFileName(lib.Root)}» ni algo que ya esté en sus años.",
-                "Subir", MessageBoxButton.OK, MessageBoxImage.Information);
+            AppDialog.Show(this, L.T($"You cannot add the folder “{Path.GetFileName(lib.Root)}” or anything already inside its years.", $"No se puede subir la carpeta «{Path.GetFileName(lib.Root)}» ni algo que ya esté en sus años."),
+                L.T("Add", "Subir"), MessageBoxButton.OK, MessageBoxImage.Information);
             folders = folders.Except(inside).ToList();
         }
         if (files.Count == 0 && folders.Count == 0) return;
 
         try
         {
-            SetBusy(true, "Revisando carpetas...");
+            SetBusy(true, L.T("Checking folders...", "Revisando carpetas..."));
 
             // Contar los archivos de cada carpeta para mostrarlo en el diálogo
             var folderCounts = await Task.Run(() => folders.Select(LibraryService.CountFiles).ToList());
@@ -873,22 +902,22 @@ public partial class MainWindow : Window
             if (total == 0)
             {
                 SetBusy(false);
-                AppDialog.Show(this, "Las carpetas elegidas están vacías.", "Subir",
+                AppDialog.Show(this, L.T("The chosen folders are empty.", "Las carpetas elegidas están vacías."), L.T("Add", "Subir"),
                     MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
             }
 
-            var names = folders.Select((f, i) => $"📁 {Path.GetFileName(Path.TrimEndingDirectorySeparator(f))}  ({folderCounts[i]} archivos)")
+            var names = folders.Select((f, i) => L.T($"📁 {Path.GetFileName(Path.TrimEndingDirectorySeparator(f))}  ({folderCounts[i]} {(folderCounts[i] == 1 ? "file" : "files")})", $"📁 {Path.GetFileName(Path.TrimEndingDirectorySeparator(f))}  ({folderCounts[i]} archivos)"))
                 .Concat(files.Select(f => Path.GetFileName(f)))
                 .ToList();
-            var title = folders.Count > 0 ? "Subir carpeta" : "Subir archivos";
+            var title = folders.Count > 0 ? L.T("Add folder", "Subir carpeta") : L.T("Add files", "Subir archivos");
 
             SetBusy(false);
             int? defaultYear = locYear ?? (YearList.SelectedItem as YearItem)?.Year;
             string? hint = folders.Count == 0 ? null
-                : files.Count == 0 ? "Las etiquetas se ponen a la carpeta, no a cada archivo de adentro."
-                : "Las etiquetas se ponen a cada carpeta y a cada archivo suelto, no a los archivos dentro de las carpetas.";
-            var dlg = new FileDetailsWindow(lib, names, defaultYear, Array.Empty<string>(), title, "Subir", total,
+                : files.Count == 0 ? L.T("Tags are applied to the folder, not to each file inside.", "Las etiquetas se ponen a la carpeta, no a cada archivo de adentro.")
+                : L.T("Tags are applied to each folder and each loose file, not to the files inside the folders.", "Las etiquetas se ponen a cada carpeta y a cada archivo suelto, no a los archivos dentro de las carpetas.");
+            var dlg = new FileDetailsWindow(lib, names, defaultYear, Array.Empty<string>(), title, L.T("Add", "Subir"), total,
                 tagsHint: hint, onlyFolders: files.Count == 0) { Owner = this };
             if (canMove) dlg.OfferMove(moveByDefault);
             if (dlg.ShowDialog() != true) return;
@@ -896,7 +925,7 @@ public partial class MainWindow : Window
             var tagIds = dlg.SelectedTagIds;
             bool move = canMove && dlg.MoveOriginals;
 
-            SetBusy(true, "Preparando...");
+            SetBusy(true, L.T("Preparing...", "Preparando..."));
             var topFolders = new List<string>();
             var jobs = await Task.Run(() => lib.PlanImport(files, folders, year, topFolders, move));
 
@@ -906,7 +935,7 @@ public partial class MainWindow : Window
             var progress = new Progress<(int Done, string Name)>(p =>
             {
                 CopyProgress.Value = p.Done;
-                StatusText.Text = $"{(move ? "Moviendo" : "Copiando")} {p.Done} de {jobs.Count}: {p.Name}";
+                StatusText.Text = $"{(move ? L.T("Moving", "Moviendo") : L.T("Copying", "Copiando"))} {p.Done} {L.T("of", "de")} {jobs.Count}: {p.Name}";
             });
 
             var (copied, errors, leftBehind) = await Task.Run(() =>
@@ -950,20 +979,20 @@ public partial class MainWindow : Window
 
             if (errors.Count > 0)
                 AppDialog.Show(this,
-                    $"Se subieron {copied.Count} de {jobs.Count} archivos. Estos no se pudieron {(move ? "mover y siguen donde estaban" : "copiar")}:\n\n" +
-                    string.Join("\n", errors.Take(15)) + (errors.Count > 15 ? $"\n... y {errors.Count - 15} más" : ""),
-                    "Subir", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    L.T($"{copied.Count} of {jobs.Count} files were added. These could not be {(move ? "moved and are still where they were" : "copied")}:\n\n", $"Se subieron {copied.Count} de {jobs.Count} archivos. Estos no se pudieron {(move ? "mover y siguen donde estaban" : "copiar")}:\n\n") +
+                    string.Join("\n", errors.Take(15)) + (errors.Count > 15 ? L.T($"\n... and {errors.Count - 15} more", $"\n... y {errors.Count - 15} más") : ""),
+                    L.T("Add", "Subir"), MessageBoxButton.OK, MessageBoxImage.Warning);
             if (leftBehind.Count > 0)
                 AppDialog.Show(this,
-                    "Todo quedó en la biblioteca, pero estos originales no se pudieron quitar de su lugar:\n\n" +
-                    string.Join("\n", leftBehind.Take(15)) + (leftBehind.Count > 15 ? $"\n... y {leftBehind.Count - 15} más" : ""),
-                    "Subir", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    L.T("Everything is in the library, but these originals could not be removed from their place:\n\n", "Todo quedó en la biblioteca, pero estos originales no se pudieron quitar de su lugar:\n\n") +
+                    string.Join("\n", leftBehind.Take(15)) + (leftBehind.Count > 15 ? L.T($"\n... and {leftBehind.Count - 15} more", $"\n... y {leftBehind.Count - 15} más") : ""),
+                    L.T("Add", "Subir"), MessageBoxButton.OK, MessageBoxImage.Warning);
         }
         catch (Exception ex)
         {
             SetBusy(false);
             SaveAndRefresh();
-            ShowError("No se pudo completar la subida.", ex);
+            ShowError(L.T("The files could not be added.", "No se pudo completar la subida."), ex);
         }
     }
 
@@ -1019,7 +1048,7 @@ public partial class MainWindow : Window
             if (row.IsFolder) svc.RenameFolder(row.Year, row.RelativePath, dlg.NewName);
             else svc.RenameFile(row.Entry!, dlg.NewName);
         }
-        catch (Exception ex) { ShowError($"No se pudo cambiar el nombre de «{row.Name}».", ex); }
+        catch (Exception ex) { ShowError(L.T($"“{row.Name}” could not be renamed.", $"No se pudo cambiar el nombre de «{row.Name}»."), ex); }
         SaveAndRefresh();
 
         // Volver a seleccionar el elemento con su nombre nuevo
@@ -1056,14 +1085,14 @@ public partial class MainWindow : Window
     void OpenFile(FileRow row)
     {
         try { Process.Start(new ProcessStartInfo(row.FullPath) { UseShellExecute = true }); }
-        catch (Exception ex) { ShowError($"No se pudo abrir «{row.Name}».", ex); }
+        catch (Exception ex) { ShowError(L.T($"“{row.Name}” could not be opened.", $"No se pudo abrir «{row.Name}»."), ex); }
     }
 
     void ShowInFolder_Click(object sender, RoutedEventArgs e)
     {
         if (FileList.SelectedItem is not FileRow row) return;
         try { Process.Start("explorer.exe", $"/select,\"{row.FullPath}\""); }
-        catch (Exception ex) { ShowError("No se pudo abrir la carpeta.", ex); }
+        catch (Exception ex) { ShowError(L.T("The folder could not be opened.", "No se pudo abrir la carpeta."), ex); }
     }
 
     void Edit_Click(object sender, RoutedEventArgs e)
@@ -1079,9 +1108,9 @@ public partial class MainWindow : Window
         bool anyFolder = rows.Any(r => r.IsFolder);
 
         var dlg = new FileDetailsWindow(svc, rows.Select(r => r.IsFolder ? "📁 " + r.Name : r.Name).ToList(), year, common,
-            "Editar año y etiquetas", "Guardar",
-            countUnit: anyFolder ? "elementos" : "archivos",
-            tagsHint: anyFolder ? "En las carpetas, las etiquetas se ponen a la carpeta, no a los archivos de adentro." : null,
+            L.T("Edit year and tags", "Editar año y etiquetas"), L.T("Save", "Guardar"),
+            countUnit: anyFolder ? L.T("items", "elementos") : L.T("files", "archivos"),
+            tagsHint: anyFolder ? L.T("For folders, tags are applied to the folder, not to the files inside.", "En las carpetas, las etiquetas se ponen a la carpeta, no a los archivos de adentro.") : null,
             confirmed: rows.Any(r => !IsNewRow(r)), onlyFolders: rows.All(r => r.IsFolder))
             { Owner = this };
         if (dlg.ShowDialog() != true) return;
@@ -1114,8 +1143,8 @@ public partial class MainWindow : Window
         SaveAndRefresh();
 
         if (errors.Count > 0)
-            AppDialog.Show(this, "Algunos archivos no se pudieron cambiar:\n\n" + string.Join("\n", errors),
-                "Editar", MessageBoxButton.OK, MessageBoxImage.Warning);
+            AppDialog.Show(this, L.T("Some files could not be changed:\n\n", "Algunos archivos no se pudieron cambiar:\n\n") + string.Join("\n", errors),
+                L.T("Edit", "Editar"), MessageBoxButton.OK, MessageBoxImage.Warning);
     }
 
     void Delete_Click(object sender, RoutedEventArgs e)
@@ -1125,10 +1154,10 @@ public partial class MainWindow : Window
         if (rows.Count == 0) return;
 
         int folders = rows.Count(r => r.IsFolder);
-        var what = rows.Count == 1 ? $"«{rows[0].Name}»" : $"{rows.Count} elementos";
-        var extra = folders > 0 ? "\n\nLas carpetas se envían con todo lo que tienen adentro." : "";
-        if (AppDialog.Show(this, $"¿Enviar {what} a la papelera de reciclaje?{extra}", "Eliminar",
-                MessageBoxButton.YesNo, MessageBoxImage.Warning, "Enviar a la papelera", "Cancelar") != MessageBoxResult.Yes) return;
+        var what = rows.Count == 1 ? L.T($"“{rows[0].Name}”", $"«{rows[0].Name}»") : L.T($"{rows.Count} items", $"{rows.Count} elementos");
+        var extra = folders > 0 ? L.T("\n\nFolders are sent with everything inside them.", "\n\nLas carpetas se envían con todo lo que tienen adentro.") : "";
+        if (AppDialog.Show(this, L.T($"Send {what} to the Recycle Bin?{extra}", $"¿Enviar {what} a la papelera de reciclaje?{extra}"), L.T("Delete", "Eliminar"),
+                MessageBoxButton.YesNo, MessageBoxImage.Warning, L.T("Send to Recycle Bin", "Enviar a la papelera"), L.T("Cancel", "Cancelar")) != MessageBoxResult.Yes) return;
 
         Preview.Release(); // liberar el archivo si se está mostrando
         foreach (var r in rows.OrderBy(r => r.IsFolder ? 0 : 1))
@@ -1138,7 +1167,7 @@ public partial class MainWindow : Window
                 if (r.IsFolder) svc.DeleteFolder(r.Year, r.RelativePath);
                 else svc.Delete(r.Entry!);
             }
-            catch (Exception ex) { ShowError($"No se pudo eliminar «{r.Name}».", ex); }
+            catch (Exception ex) { ShowError(L.T($"“{r.Name}” could not be deleted.", $"No se pudo eliminar «{r.Name}»."), ex); }
         }
         SaveAndRefresh();
         UpdateDupsBadge();
@@ -1210,11 +1239,11 @@ public partial class MainWindow : Window
         if (entry.Note == value) return;
         entry.Note = value;
         try { svc.Save(); }
-        catch (Exception ex) { ShowError("No se pudo guardar la nota.", ex); return; }
+        catch (Exception ex) { ShowError(L.T("The note could not be saved.", "No se pudo guardar la nota."), ex); return; }
         // Ícono de nota en la lista (sin rehacerla, para no perder el clic que se esté haciendo)
         if (FileList.ItemsSource is IEnumerable<FileRow> rows)
             foreach (var r in rows.Where(r => r.Entry == entry)) r.NotifyNote();
-        StatusText.Text = value == null ? $"Nota de «{noteRow.Name}» borrada." : $"Nota de «{noteRow.Name}» guardada.";
+        StatusText.Text = value == null ? L.T($"Note for “{noteRow.Name}” deleted.", $"Nota de «{noteRow.Name}» borrada.") : L.T($"Note for “{noteRow.Name}” saved.", $"Nota de «{noteRow.Name}» guardada.");
     }
 
     void UpdatePreview()
@@ -1232,14 +1261,14 @@ public partial class MainWindow : Window
             if (rows.Count == 0)
             {
                 PreviewInfo.Visibility = Visibility.Collapsed;
-                PreviewPlaceholderText.Text = "Selecciona un archivo para verlo aquí.";
+                PreviewPlaceholderText.Text = L.T("Select a file to see it here.", "Selecciona un archivo para verlo aquí.");
                 return;
             }
             // Varios: se muestran solo las etiquetas, para ponérselas a todos de una vez
             PreviewInfo.Visibility = Visibility.Visible;
-            PreviewPlaceholderText.Text = $"{rows.Count} elementos seleccionados.\n\nLas etiquetas que marques abajo se ponen a todos.";
-            PreviewName.Text = $"{rows.Count} elementos seleccionados";
-            PreviewDetails.Text = "Etiqueta marcada = la tienen todos";
+            PreviewPlaceholderText.Text = L.T($"{rows.Count} items selected.\n\nThe tags you check below are applied to all of them.", $"{rows.Count} elementos seleccionados.\n\nLas etiquetas que marques abajo se ponen a todos.");
+            PreviewName.Text = L.T($"{rows.Count} items selected", $"{rows.Count} elementos seleccionados");
+            PreviewDetails.Text = L.T("Checked tag = all of them have it", "Etiqueta marcada = la tienen todos");
             ViewLargeButton.Visibility = Visibility.Collapsed;
             return;
         }
@@ -1250,24 +1279,24 @@ public partial class MainWindow : Window
         {
             Preview.Show(null);
             PreviewPlaceholder.Visibility = Visibility.Visible;
-            PreviewPlaceholderText.Text = "Carpeta\n\nDoble clic para abrirla.";
+            PreviewPlaceholderText.Text = L.T("Folder\n\nDouble-click to open it.", "Carpeta\n\nDoble clic para abrirla.");
             PreviewName.Text = row.Name;
-            PreviewDetails.Text = $"Carpeta · {row.SizeText} · {row.Year}";
-            ViewLargeButton.Content = "Abrir carpeta";
+            PreviewDetails.Text = L.T($"Folder · {row.SizeText} · {row.Year}", $"Carpeta · {row.SizeText} · {row.Year}");
+            ViewLargeButton.Content = L.T("Open folder", "Abrir carpeta");
             ViewLargeButton.Visibility = Visibility.Visible;
             return;
         }
 
         var kind = MediaViewer.GetKind(row.FullPath);
         PreviewPlaceholder.Visibility = Visibility.Collapsed;
-        ViewLargeButton.Content = kind is MediaKind.Blend or MediaKind.Model3D ? "Ver en 3D" : "Ver en grande";
+        ViewLargeButton.Content = kind is MediaKind.Blend or MediaKind.Model3D ? L.T("View in 3D", "Ver en 3D") : L.T("View larger", "Ver en grande");
         PreviewName.Text = row.Name;
         var type = kind switch
         {
-            MediaKind.Image => "Foto", MediaKind.Video => "Video", MediaKind.Audio => "Audio", MediaKind.Blend => "Modelo de Blender",
-            MediaKind.Paint => PaintFile.KindName(row.FullPath) ?? "Dibujo",
-            MediaKind.Pdf or MediaKind.Document or MediaKind.Model3D => DocFile.KindName(row.FullPath) ?? "Archivo",
-            _ => MediaViewer.IsSubstance(row.FullPath) ? "Proyecto de Substance Painter" : "Archivo",
+            MediaKind.Image => L.T("Photo", "Foto"), MediaKind.Video => "Video", MediaKind.Audio => "Audio", MediaKind.Blend => L.T("Blender model", "Modelo de Blender"),
+            MediaKind.Paint => PaintFile.KindName(row.FullPath) ?? L.T("Drawing", "Dibujo"),
+            MediaKind.Pdf or MediaKind.Document or MediaKind.Model3D => DocFile.KindName(row.FullPath) ?? L.T("File", "Archivo"),
+            _ => MediaViewer.IsSubstance(row.FullPath) ? L.T("Substance Painter project", "Proyecto de Substance Painter") : L.T("File", "Archivo"),
         };
         PreviewDetails.Text = $"{type} · {row.SizeText} · {row.Year}";
         bool canView = kind is MediaKind.Image or MediaKind.Video or MediaKind.Audio or MediaKind.Paint or MediaKind.Pdf
@@ -1319,9 +1348,9 @@ public partial class MainWindow : Window
             var letter = drive.Name.TrimEnd('\\');
             var label = !string.IsNullOrWhiteSpace(drive.VolumeLabel) ? drive.VolumeLabel : drive.DriveType switch
             {
-                DriveType.Removable => "Unidad USB",
-                DriveType.Network => "Unidad de red",
-                _ => "Disco local",
+                DriveType.Removable => L.T("USB drive", "Unidad USB"),
+                DriveType.Network => L.T("Network drive", "Unidad de red"),
+                _ => L.T("Local disk", "Disco local"),
             };
             double usedPercent = 100.0 * (drive.TotalSize - drive.TotalFreeSpace) / drive.TotalSize;
 
@@ -1331,15 +1360,15 @@ public partial class MainWindow : Window
             DriveBar.Foreground = new System.Windows.Media.SolidColorBrush(usedPercent >= 90
                 ? System.Windows.Media.Color.FromRgb(0xDA, 0x26, 0x26)
                 : System.Windows.Media.Color.FromRgb(0x26, 0xA0, 0xDA));
-            DriveText.Text = $"{FormatGB(drive.AvailableFreeSpace)} disponibles de {FormatGB(drive.TotalSize)}";
-            DrivePanel.ToolTip = $"Usado: {usedPercent:0.#} %\nCarpeta: {svc.Root}";
+            DriveText.Text = L.T($"{FormatGB(drive.AvailableFreeSpace)} free of {FormatGB(drive.TotalSize)}", $"{FormatGB(drive.AvailableFreeSpace)} disponibles de {FormatGB(drive.TotalSize)}");
+            DrivePanel.ToolTip = L.T($"Used: {usedPercent:0.#}%\nFolder: {svc.Root}", $"Usado: {usedPercent:0.#} %\nCarpeta: {svc.Root}");
             // Los archivados siguen ocupando espacio: se muestran aparte
             var archived = svc.Data.Files.Where(f => f.Archived).ToList();
             long archivedBytes = 0;
             foreach (var f in archived)
                 try { archivedBytes += new FileInfo(svc.FullPath(f)).Length; } catch { /* ya no está */ }
             ArchivedText.Text = archived.Count == 0 ? ""
-                : $"Archivados: {(archived.Count == 1 ? "1 archivo" : $"{archived.Count} archivos")} · {FormatBytes(archivedBytes)}";
+                : $"{L.T("Archived", "Archivados")}: {(archived.Count == 1 ? L.T("1 file", "1 archivo") : $"{archived.Count} {L.T("files", "archivos")}")} · {FormatBytes(archivedBytes)}";
             ArchivedText.Visibility = archived.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
             DrivePanel.Visibility = Visibility.Visible;
         }
@@ -1563,10 +1592,10 @@ public partial class MainWindow : Window
         }
         SaveAndRefresh();
 
-        StatusText.Text = sent == 1 ? "1 archivo enviado a la papelera de reciclaje." : $"{sent} archivos enviados a la papelera de reciclaje.";
+        StatusText.Text = sent == 1 ? L.T("1 file sent to the Recycle Bin.", "1 archivo enviado a la papelera de reciclaje.") : L.T($"{sent} files sent to the Recycle Bin.", $"{sent} archivos enviados a la papelera de reciclaje.");
         if (errors.Count > 0)
-            AppDialog.Show(this, "Algunos archivos no se pudieron enviar a la papelera:\n\n" + string.Join("\n", errors),
-                "Duplicados", MessageBoxButton.OK, MessageBoxImage.Warning);
+            AppDialog.Show(this, L.T("Some files could not be sent to the Recycle Bin:\n\n", "Algunos archivos no se pudieron enviar a la papelera:\n\n") + string.Join("\n", errors),
+                L.T("Duplicates", "Duplicados"), MessageBoxButton.OK, MessageBoxImage.Warning);
     }
 
     /// <summary>Doble clic en una burbuja: lista de archivos filtrada solo por esa etiqueta.</summary>
@@ -1591,15 +1620,15 @@ public partial class MainWindow : Window
         if (news.Count == 0) return;
         int ready = news.Count(r => r.Tags.Count > 0);
         ConfirmButton.IsEnabled = ready > 0;
-        ConfirmButton.Content = ready > 1 ? $"✓  Confirmar ({ready})" : "✓  Confirmar";
+        ConfirmButton.Content = ready > 1 ? L.T($"✓  Confirm ({ready})", $"✓  Confirmar ({ready})") : L.T("✓  Confirm", "✓  Confirmar");
         // Siempre una sola línea: si el texto cambiara de alto, las etiquetas de arriba se moverían bajo el mouse
-        ConfirmHint.Text = ready == 0 ? "Ponle etiquetas y luego confirma." : "Sale de «Nuevos» al confirmar (Ctrl+Enter).";
+        ConfirmHint.Text = ready == 0 ? L.T("Add tags, then confirm.", "Ponle etiquetas y luego confirma.") : L.T("Leaves “New” once confirmed (Ctrl+Enter).", "Sale de «Nuevos» al confirmar (Ctrl+Enter).");
         ConfirmHint.ToolTip = ConfirmHint.Text;
     }
 
     // ---------- Etiquetas con un clic (panel derecho, clic derecho y teclas 1-9) ----------
 
-    List<FileTag> SortedTags() => svc!.Data.Tags.OrderBy(t => t.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
+    List<FileTag> SortedTags() => svc!.Data.Tags.OrderBy(t => t.Label, StringComparer.CurrentCultureIgnoreCase).ToList();
 
     // ---------- Etiquetas sugeridas por tipo de archivo ----------
 
@@ -1617,7 +1646,7 @@ public partial class MainWindow : Window
         var muted = (System.Windows.Media.Brush)FindResource("Muted");
         var list = TagSuggestions.ForRows(rows, svc.Data.Tags)
             .Select(s => new SuggestChoice(s.Name, "+ " + s.Name, s.Existing?.Brush ?? muted,
-                s.Existing != null ? $"Poner «{s.Name}»" : $"Crear la etiqueta «{s.Name}» y ponerla"))
+                s.Existing != null ? L.T($"Apply “{s.Name}”", $"Poner «{s.Name}»") : L.T($"Create the tag “{s.Name}” and apply it", $"Crear la etiqueta «{s.Name}» y ponerla")))
             .ToList();
         SuggestTags.ItemsSource = list;
         SuggestDone.Visibility = list.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -1659,7 +1688,7 @@ public partial class MainWindow : Window
             return;
         }
         QuickTags.ItemsSource = tags.Select((t, i) => new TagChoice(t, Has(t))
-            { Hint = i < 9 ? $"Tecla {i + 1}" : null, IsEnabled = Allowed(t) }).ToList();
+            { Hint = i < 9 ? L.T($"Key {i + 1}", $"Tecla {i + 1}") : null, IsEnabled = Allowed(t) }).ToList();
     }
 
     void QuickTag_Click(object sender, RoutedEventArgs e)
@@ -1678,19 +1707,19 @@ public partial class MainWindow : Window
         if (svc == null) return;
         var rows = SelectedRows();
         var archFiles = rows.Where(r => !r.IsFolder).ToList();
-        ArchiveMenuItem.Header = archFiles.Count > 0 && archFiles.All(r => r.IsArchived) ? "Desarchivar" : "Archivar";
+        ArchiveMenuItem.Header = archFiles.Count > 0 && archFiles.All(r => r.IsArchived) ? L.T("Unarchive", "Desarchivar") : L.T("Archive", "Archivar");
         ArchiveMenuItem.IsEnabled = archFiles.Count > 0;
         TagsMenu.IsEnabled = rows.Count > 0;
         var tags = SortedTags();
 
-        var apply = new MenuItem { Header = "Aplicar", Icon = MenuGlyph("\uE710") };
+        var apply = new MenuItem { Header = L.T("Apply", "Aplicar"), Icon = MenuGlyph("\uE710") };
         foreach (var tag in tags)
         {
             int missing = rows.Count(r => !r.Tags.Any(x => x.Id == tag.Id));
             var item = new MenuItem
             {
-                Header = tag.Name,
-                InputGestureText = rows.Count > 1 && missing > 0 && missing < rows.Count ? $"faltan {missing}" : "",
+                Header = tag.Label,
+                InputGestureText = rows.Count > 1 && missing > 0 && missing < rows.Count ? L.T($"{missing} missing", $"faltan {missing}") : "",
                 // Apagada si ya la tienen todos o si a ninguno se le puede poner
                 IsEnabled = missing > 0 && rows.Any(r => TagRules.CanToggle(r.Tags, tag, !IsNewRow(r), r.IsFolder)),
                 Icon = new System.Windows.Shapes.Ellipse { Width = 10, Height = 10, Fill = tag.Brush },
@@ -1701,15 +1730,15 @@ public partial class MainWindow : Window
         apply.IsEnabled = apply.Items.Count > 0;
         TagsMenu.Items.Add(apply);
 
-        var remove = new MenuItem { Header = "Quitar", Icon = MenuGlyph("\uE738") };
+        var remove = new MenuItem { Header = L.T("Remove", "Quitar"), Icon = MenuGlyph("\uE738") };
         foreach (var tag in tags)
         {
             int has = rows.Count(r => r.Tags.Any(x => x.Id == tag.Id));
             if (has == 0) continue; // solo las que tiene alguno
             var item = new MenuItem
             {
-                Header = tag.Name,
-                InputGestureText = rows.Count > 1 ? $"{has} de {rows.Count}" : "",
+                Header = tag.Label,
+                InputGestureText = rows.Count > 1 ? L.T($"{has} of {rows.Count}", $"{has} de {rows.Count}") : "",
                 Icon = new System.Windows.Shapes.Ellipse { Width = 10, Height = 10, Fill = tag.Brush },
             };
             item.Click += (_, _) => _ = ApplyTag(tag, false, SelectedRows());
@@ -1719,7 +1748,7 @@ public partial class MainWindow : Window
         TagsMenu.Items.Add(remove);
 
         TagsMenu.Items.Add(new Separator());
-        var add = new MenuItem { Header = "Nueva etiqueta...", Icon = MenuGlyph("\uE8EC") };
+        var add = new MenuItem { Header = L.T("New tag...", "Nueva etiqueta..."), Icon = MenuGlyph("\uE8EC") };
         add.Click += (_, _) => Dispatcher.BeginInvoke(() => { QuickNewTag.Focus(); });
         TagsMenu.Items.Add(add);
     }
@@ -1757,7 +1786,7 @@ public partial class MainWindow : Window
         if (blocked.Count == rows.Count)
         {
             UpdateQuickTags(SelectedRows());
-            StatusText.Text = (rows.Count == 1 ? $"«{rows[0].Name}»: " : "") + TagRules.BlockReason(tag, blocked.All(r => r.IsFolder));
+            StatusText.Text = (rows.Count == 1 ? L.T($"“{rows[0].Name}”: ", $"«{rows[0].Name}»: ") : "") + TagRules.BlockReason(tag, blocked.All(r => r.IsFolder));
             return;
         }
 
@@ -1784,7 +1813,7 @@ public partial class MainWindow : Window
         if (big)
         {
             // Muchos: en segundo plano, con la app bloqueada y barra de progreso
-            SetBusy(true, $"{(add ? "Poniendo" : "Quitando")} «{tag.Name}» a {jobs.Count:N0} elementos...");
+            SetBusy(true, L.T($"{(add ? "Applying" : "Removing")} “{tag.Label}” {(add ? "to" : "from")} {jobs.Count:N0} items...", $"{(add ? "Poniendo" : "Quitando")} «{tag.Name}» a {jobs.Count:N0} elementos..."));
             CopyProgress.Visibility = Visibility.Visible;
             CopyProgress.IsIndeterminate = false;
             CopyProgress.Maximum = jobs.Count;
@@ -1806,23 +1835,23 @@ public partial class MainWindow : Window
         if (changedRows.Count > 0)
         {
             try { lib.Save(); }
-            catch (Exception ex) { ShowError("No se pudieron guardar los cambios.", ex); }
+            catch (Exception ex) { ShowError(L.T("The changes could not be saved.", "No se pudieron guardar los cambios."), ex); }
         }
         ReloadSidebar();
         RefreshKeepingSelection(selectedKeys);
 
         int same = jobs.Count - changedRows.Count;
         string text = changedRows.Count == 0
-            ? (add ? $"Ya tenían «{tag.Name}»: no cambió nada." : $"Ninguno tenía «{tag.Name}»: no cambió nada.")
-            : (add ? $"Etiqueta «{tag.Name}» puesta a {Plural(changedRows.Count)}." : $"Etiqueta «{tag.Name}» quitada de {Plural(changedRows.Count)}.")
-              + (same > 0 ? $" {Plural(same)} ya {(add ? "la tenían" : "no la tenían")}." : "");
+            ? (add ? L.T($"They already had “{tag.Label}”: nothing changed.", $"Ya tenían «{tag.Name}»: no cambió nada.") : L.T($"None of them had “{tag.Label}”: nothing changed.", $"Ninguno tenía «{tag.Name}»: no cambió nada."))
+            : (add ? L.T($"Tag “{tag.Label}” applied to {Plural(changedRows.Count)}.", $"Etiqueta «{tag.Name}» puesta a {Plural(changedRows.Count)}.") : L.T($"Tag “{tag.Label}” removed from {Plural(changedRows.Count)}.", $"Etiqueta «{tag.Name}» quitada de {Plural(changedRows.Count)}."))
+              + (same > 0 ? L.T($" {Plural(same)} {(add ? "already had it" : "did not have it")}.", $" {Plural(same)} ya {(add ? "la tenían" : "no la tenían")}.") : "");
         text += blocked.Count > 0 && tag.IsFavorite && blocked.All(r => r.IsFolder)
-                ? $" Se omitieron {Plural(blocked.Count)}: las carpetas no pueden ser favoritas."
-            : blocked.Count > 0 ? $" Se omitieron {Plural(blocked.Count)}: ya {(blocked.Count == 1 ? "está confirmado" : "están confirmados")} y hay que quitar primero." : "";
-        if (wereNew.Count > 0 && add && changedRows.Count > 0) text += " Marca las que quieras y pulsa «Confirmar».";
+                ? L.T($" Skipped {Plural(blocked.Count)}: folders cannot be favorites.", $" Se omitieron {Plural(blocked.Count)}: las carpetas no pueden ser favoritas.")
+            : blocked.Count > 0 ? L.T($" Skipped {Plural(blocked.Count)}: already confirmed, so the current tags must be removed first.", $" Se omitieron {Plural(blocked.Count)}: ya {(blocked.Count == 1 ? "está confirmado" : "están confirmados")} y hay que quitar primero.") : "";
+        if (wereNew.Count > 0 && add && changedRows.Count > 0) text += L.T(" Check the ones you want and press “Confirm”.", " Marca las que quieras y pulsa «Confirmar».");
         StatusText.Text = text;
-        if (big) AppDialog.Show(this, text, "Etiquetar", MessageBoxButton.OK, MessageBoxImage.Information);
-        static string Plural(int n) => n == 1 ? "1 elemento" : $"{n:N0} elementos";
+        if (big) AppDialog.Show(this, text, L.T("Tag", "Etiquetar"), MessageBoxButton.OK, MessageBoxImage.Information);
+        static string Plural(int n) => n == 1 ? L.T("1 item", "1 elemento") : L.T($"{n:N0} items", $"{n:N0} elementos");
     }
 
     // ---------- Arrastrar la selección sobre una etiqueta ----------
@@ -1861,13 +1890,14 @@ public partial class MainWindow : Window
         if (rows.Count == 0 || isCopying) return;
         draggingRows = rows;
         var before = StatusText.Text;
-        StatusText.Text = $"Arrastra {(rows.Count == 1 ? "1 elemento" : $"{rows.Count} elementos")} sobre una etiqueta para ponérsela.";
+        StatusText.Text = L.T($"Drag {(rows.Count == 1 ? "1 item" : $"{rows.Count} items")} onto a tag to apply it.",
+            $"Arrastra {(rows.Count == 1 ? "1 elemento" : $"{rows.Count} elementos")} sobre una etiqueta para ponérsela.");
         try { DragDrop.DoDragDrop(FileList, new DataObject(RowsDragFormat, rows.Count), DragDropEffects.Copy); }
         finally
         {
             draggingRows = null;
             SetDropChip(null);
-            if (StatusText.Text.StartsWith("Arrastra ") || StatusText.Text.StartsWith("Suelta ")) StatusText.Text = before;
+            if (StatusText.Text.StartsWith(L.T("Drag ", "Arrastra ")) || StatusText.Text.StartsWith(L.T("Drop ", "Suelta "))) StatusText.Text = before;
         }
     }
 
@@ -1911,7 +1941,8 @@ public partial class MainWindow : Window
         SetDropChip(any ? chip : null);
         e.Effects = any ? DragDropEffects.Copy : DragDropEffects.None;
         StatusText.Text = any
-            ? $"Suelta para poner «{c.FileTag.Name}» a {(draggingRows.Count == 1 ? "1 elemento" : $"{draggingRows.Count} elementos")}."
+            ? L.T($"Drop to apply “{c.FileTag.Label}” to {(draggingRows.Count == 1 ? "1 item" : $"{draggingRows.Count} items")}.",
+                $"Suelta para poner «{c.FileTag.Label}» a {(draggingRows.Count == 1 ? "1 elemento" : $"{draggingRows.Count} elementos")}.")
             : TagRules.BlockReason(c.FileTag, draggingRows.All(r => r.IsFolder));
     }
 
@@ -1955,12 +1986,12 @@ public partial class MainWindow : Window
         if (name.Length == 0) return;
 
         // Si ya existe una con ese nombre se usa esa; si no, se crea
-        var tag = svc.Data.Tags.FirstOrDefault(t => t.Name.Equals(name, StringComparison.CurrentCultureIgnoreCase));
+        var tag = svc.Data.Tags.FirstOrDefault(t => t.IsNamed(name));
         if (tag == null)
         {
             if (TagNames.Validate(name, svc.Data.Tags) is string problem)
             {
-                AppDialog.Show(this, problem, "Nueva etiqueta", MessageBoxButton.OK, MessageBoxImage.Information);
+                AppDialog.Show(this, problem, L.T("New tag", "Nueva etiqueta"), MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
             }
             tag = new FileTag { Name = name, Color = ColorUtil.NextColor(svc.Data.Tags.Count) };
@@ -1978,7 +2009,7 @@ public partial class MainWindow : Window
     {
         if (svc == null) return;
         try { svc.Save(); }
-        catch (Exception ex) { ShowError("No se pudieron guardar los cambios.", ex); }
+        catch (Exception ex) { ShowError(L.T("The changes could not be saved.", "No se pudieron guardar los cambios."), ex); }
         ReloadSidebar();
         Refresh();
         UpdateDriveInfo();

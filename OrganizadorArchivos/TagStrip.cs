@@ -30,14 +30,14 @@ public class TagStrip : FrameworkElement
     void UpdateToolTip()
     {
         var t = Tags;
-        ToolTip = t is { Count: > 0 } ? string.Join(", ", t.Select(x => x.Name)) : null;
+        ToolTip = t is { Count: > 0 } ? string.Join(", ", t.Select(x => x.Label)) : null;
     }
 
     List<FormattedText> MakeTexts()
     {
         double dip = VisualTreeHelper.GetDpi(this).PixelsPerDip;
         var face = new Typeface(new FontFamily("Segoe UI"), FontStyles.Normal, FontWeights.Normal, FontStretches.Normal);
-        return (Tags ?? Array.Empty<FileTag>()).Select(t => new FormattedText(t.Name, CultureInfo.CurrentCulture,
+        return (Tags ?? Array.Empty<FileTag>()).Select(t => new FormattedText(t.Label, CultureInfo.CurrentCulture,
             FlowDirection.LeftToRight, face, FontSz, Brushes.White, dip)).ToList();
     }
 

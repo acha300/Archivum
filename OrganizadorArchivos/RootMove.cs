@@ -128,21 +128,21 @@ public static class RootMover
     public static Check Prepare(string source, string destRoot)
     {
         if (!Directory.Exists(source))
-            return new Check("No se encuentra la carpeta principal actual (¿el disco está desconectado?).", 0, 0, 0, 0, 0, default, null);
+            return new Check(L.T("The current main folder cannot be found (is the disk disconnected?).", "No se encuentra la carpeta principal actual (¿el disco está desconectado?)."), 0, 0, 0, 0, 0, default, null);
         if (SameOrInside(destRoot, source))
-            return new Check("El destino no puede ser la misma carpeta principal ni estar dentro de ella.", 0, 0, 0, 0, 0, default, null);
+            return new Check(L.T("The destination cannot be the main folder itself or be inside it.", "El destino no puede ser la misma carpeta principal ni estar dentro de ella."), 0, 0, 0, 0, 0, default, null);
         if (SameOrInside(source, destRoot))
-            return new Check("El destino no puede contener a la carpeta principal actual.", 0, 0, 0, 0, 0, default, null);
+            return new Check(L.T("The destination cannot contain the current main folder.", "El destino no puede contener a la carpeta principal actual."), 0, 0, 0, 0, 0, default, null);
 
         var driveRoot = Path.GetPathRoot(destRoot);
         if (string.IsNullOrEmpty(driveRoot) || !Directory.Exists(driveRoot))
-            return new Check("La unidad de destino no existe o no está conectada.", 0, 0, 0, 0, 0, default, null);
+            return new Check(L.T("The destination drive does not exist or is not connected.", "La unidad de destino no existe o no está conectada."), 0, 0, 0, 0, 0, default, null);
 
         var existing = MoveJournal.Load(destRoot);
         if (existing != null && !existing.Source.Equals(Path.TrimEndingDirectorySeparator(source), StringComparison.OrdinalIgnoreCase))
-            return new Check("En el destino hay un traslado a medias desde otra carpeta.", 0, 0, 0, 0, 0, default, null);
+            return new Check(L.T("The destination has an unfinished transfer from another folder.", "En el destino hay un traslado a medias desde otra carpeta."), 0, 0, 0, 0, 0, default, null);
         if (existing == null && Directory.Exists(destRoot) && Directory.EnumerateFileSystemEntries(destRoot).Any())
-            return new Check($"La carpeta de destino «{Path.GetFileName(destRoot)}» ya tiene archivos. Elige otra ubicación.",
+            return new Check(L.T($"The destination folder “{Path.GetFileName(destRoot)}” already has files. Choose another location.", $"La carpeta de destino «{Path.GetFileName(destRoot)}» ya tiene archivos. Elige otra ubicación."),
                 0, 0, 0, 0, 0, default, null);
 
         // Permiso de escritura: crear y borrar un archivo de prueba
@@ -155,7 +155,7 @@ public static class RootMover
         }
         catch (Exception ex)
         {
-            return new Check($"No se puede escribir en el destino: {ex.Explain()}", 0, 0, 0, 0, 0, default, existing);
+            return new Check(L.T($"Cannot write to the destination: {ex.Explain()}", $"No se puede escribir en el destino: {ex.Explain()}"), 0, 0, 0, 0, 0, default, existing);
         }
 
         var files = Directory.EnumerateFiles(source, "*", Everything).Where(f => !IsOurs(f))
@@ -172,7 +172,7 @@ public static class RootMover
         var estimate = TimeSpan.FromSeconds(toCopy * 2.0 / (40.0 * (1 << 20)) + files.Count * 0.01);
 
         string? problem = free < needed
-            ? $"No hay espacio suficiente en el destino: se necesitan {Fmt(needed)} (con margen) y hay {Fmt(free)} libres."
+            ? L.T($"Not enough space in the destination: {Fmt(needed)} needed (with a margin), {Fmt(free)} free.", $"No hay espacio suficiente en el destino: se necesitan {Fmt(needed)} (con margen) y hay {Fmt(free)} libres.")
             : null;
         return new Check(problem, files.Count, bytes, toCopy, free, needed, estimate, existing);
     }
@@ -259,9 +259,9 @@ public static class RootMover
                     }
                     // Verificación: tamaño y SHA-256 de la copia contra los del origen
                     var fi = new FileInfo(dst);
-                    if (fi.Length != e.Size) throw new IOException("El tamaño de la copia no coincide con el original.");
+                    if (fi.Length != e.Size) throw new IOException(L.T("The size of the copy does not match the original.", "El tamaño de la copia no coincide con el original."));
                     if (!Hash(dst, ct).Equals(e.Hash, StringComparison.OrdinalIgnoreCase))
-                        throw new IOException("La copia no es idéntica al original (SHA-256 distinto).");
+                        throw new IOException(L.T("The copy is not identical to the original (different SHA-256).", "La copia no es idéntica al original (SHA-256 distinto)."));
                     e.State = MoveState.Verificado;
                     e.Error = null;
                     done++; doneBytes += e.Size;
@@ -271,7 +271,7 @@ public static class RootMover
                 {
                     e.State = MoveState.Error;
                     e.Error = ex is FileNotFoundException or DirectoryNotFoundException && !Directory.Exists(j.Source)
-                        ? "No se puede acceder al origen (¿disco desconectado?)." : ex.Explain();
+                        ? L.T("The source cannot be accessed (disk disconnected?).", "No se puede acceder al origen (¿disco desconectado?).") : ex.Explain();
                     TryDelete(dst + PartSuffix);
                 }
 
@@ -363,7 +363,7 @@ public static class RootMover
                 {
                     // Si cambió después de verificarse, no se borra
                     if (fi.Length != e.Size || fi.LastWriteTimeUtc.Ticks != e.Time)
-                        throw new IOException("Cambió después de copiarse; no se borra.");
+                        throw new IOException(L.T("It changed after being copied; not deleted.", "Cambió después de copiarse; no se borra."));
                     if (fi.IsReadOnly) fi.IsReadOnly = false;
                     fi.Delete();
                     freed += e.Size;
@@ -421,7 +421,7 @@ public static class RootMover
         b >= 1L << 10 ? $"{b / 1024.0:0} KB" : $"{b} B";
 
     public static string FmtTime(TimeSpan t) =>
-        t.TotalSeconds < 60 ? "menos de un minuto" :
-        t.TotalMinutes < 60 ? $"unos {Math.Ceiling(t.TotalMinutes):0} min" :
-        $"unas {t.TotalHours:0.#} h";
+        t.TotalSeconds < 60 ? L.T("less than a minute", "menos de un minuto") :
+        t.TotalMinutes < 60 ? L.T($"about {Math.Ceiling(t.TotalMinutes):0} min", $"unos {Math.Ceiling(t.TotalMinutes):0} min") :
+        L.T($"about {t.TotalHours:0.#} h", $"unas {t.TotalHours:0.#} h");
 }

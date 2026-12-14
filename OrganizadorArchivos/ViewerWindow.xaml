@@ -2,7 +2,7 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:OrganizadorArchivos"
-        Title="Visor" Width="1150" Height="780" MinWidth="500" MinHeight="380"
+        Title="{local:T 'Viewer', 'Visor'}" Width="1150" Height="780" MinWidth="500" MinHeight="380"
         WindowStartupLocation="CenterOwner" Background="#111827" FontFamily="Segoe UI" FontSize="13"
         PreviewKeyDown="Window_PreviewKeyDown" Closed="Window_Closed">
     <!-- Sin la barra de título de Windows: se arrastra desde el encabezado -->
@@ -48,7 +48,7 @@
         <DockPanel>
         <local:CaptionButtons DockPanel.Dock="Right" OnDark="True"/>
         <DockPanel Margin="14,10,10,10">
-            <Button DockPanel.Dock="Right" Content="Abrir con Windows" Focusable="False" Click="OpenExternal_Click"
+            <Button DockPanel.Dock="Right" Content="{local:T 'Open with Windows', 'Abrir con Windows'}" Focusable="False" Click="OpenExternal_Click"
                     WindowChrome.IsHitTestVisibleInChrome="True"/>
             <TextBlock x:Name="CounterText" DockPanel.Dock="Right" Foreground="#9CA3AF" VerticalAlignment="Center" Margin="0,0,12,0"/>
             <TextBlock x:Name="NameText" Foreground="White" FontSize="15" FontWeight="SemiBold"
@@ -59,9 +59,9 @@
         <Grid Grid.Row="1">
             <local:MediaViewer x:Name="Viewer" AutoPlay="True" Margin="64,0,64,10"/>
             <Button x:Name="PrevButton" Content="‹" Style="{StaticResource NavButton}" HorizontalAlignment="Left"
-                    Margin="10,0,0,0" Click="Prev_Click" ToolTip="Anterior (←)"/>
+                    Margin="10,0,0,0" Click="Prev_Click" ToolTip="{local:T 'Previous (←)', 'Anterior (←)'}"/>
             <Button x:Name="NextButton" Content="›" Style="{StaticResource NavButton}" HorizontalAlignment="Right"
-                    Margin="0,0,10,0" Click="Next_Click" ToolTip="Siguiente (→)"/>
+                    Margin="0,0,10,0" Click="Next_Click" ToolTip="{local:T 'Next (→)', 'Siguiente (→)'}"/>
         </Grid>
     </Grid>
     </Border>

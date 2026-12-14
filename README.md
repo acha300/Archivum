@@ -13,6 +13,7 @@ Organizador de archivos para Windows, hecho con C# y WPF (.NET 8). Guarda los ar
 - Detección de archivos duplicados y de imágenes parecidas.
 - Traslado de la carpeta principal a otro disco, con verificación de cada archivo.
 - Modo claro y modo oscuro.
+- En inglés (idioma principal) o español; se cambia en Settings > Language.
 
 ## Descargar
 

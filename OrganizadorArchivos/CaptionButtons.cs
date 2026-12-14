@@ -34,12 +34,12 @@ public class CaptionButtons : StackPanel
         }
         if (window.ResizeMode != ResizeMode.NoResize)
         {
-            Add("\uE921", "Minimizar", "CaptionButton", () => window.WindowState = WindowState.Minimized);
-            maxButton = Add("\uE922", "Maximizar", "CaptionButton", () =>
+            Add("\uE921", L.T("Minimize", "Minimizar"), "CaptionButton", () => window.WindowState = WindowState.Minimized);
+            maxButton = Add("\uE922", L.T("Maximize", "Maximizar"), "CaptionButton", () =>
                 window.WindowState = window.WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized);
             window.StateChanged += (_, _) => UpdateState();
         }
-        Add("\uE8BB", "Cerrar", "CloseCaptionButton", window.Close);
+        Add("\uE8BB", L.T("Close", "Cerrar"), "CloseCaptionButton", window.Close);
     }
 
     Button Add(string glyph, string tip, string style, Action click)
@@ -59,6 +59,6 @@ public class CaptionButtons : StackPanel
         if (window.Content is FrameworkElement root)
             root.Margin = max ? new Thickness(t.Left, t.Left, t.Right, t.Bottom) : new Thickness(0);
         maxButton!.Content = max ? "\uE923" : "\uE922";
-        maxButton.ToolTip = max ? "Restaurar" : "Maximizar";
+        maxButton.ToolTip = max ? L.T("Restore", "Restaurar") : L.T("Maximize", "Maximizar");
     }
 }

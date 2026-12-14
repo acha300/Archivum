@@ -70,6 +70,16 @@ public static class TagSuggestions
         return d;
     }
 
+    /// <summary>Los nombres de la tabla en inglés (los que no están se escriben igual).</summary>
+    static readonly Dictionary<string, string> English = new()
+    {
+        ["Foto"] = "Photo", ["Imagen"] = "Image", ["Captura"] = "Screenshot", ["Animación"] = "Animation", ["Escaneo"] = "Scan",
+        ["Ícono"] = "Icon", ["Música"] = "Music", ["Grabación"] = "Recording", ["Documento"] = "Document",
+        ["Hoja de cálculo"] = "Spreadsheet", ["Presentación"] = "Presentation", ["Base de datos"] = "Database",
+        ["Correo"] = "Email", ["Texto"] = "Text", ["Notas"] = "Notes", ["Diseño"] = "Design", ["Modelo"] = "Model",
+        ["Dibujo"] = "Drawing", ["Comprimido"] = "Compressed", ["Programa"] = "Program", ["Instalador"] = "Installer", ["Fuente"] = "Font",
+    };
+
     /// <summary>Nombres sugeridos para un archivo (vacío si su tipo no está en la tabla).</summary>
     public static IReadOnlyList<string> For(string path) =>
         ByExt.TryGetValue(Path.GetExtension(path), out var names) ? names : Array.Empty<string>();
@@ -86,9 +96,11 @@ public static class TagSuggestions
         foreach (var r in rows.Skip(1)) common = common.Intersect(For(r.FullPath), StringComparer.OrdinalIgnoreCase);
         foreach (var name in common)
         {
-            var existing = Find(name, tags);
+            // Sirve la etiqueta que ya tenga en cualquiera de los dos idiomas
+            var english = English.GetValueOrDefault(name, name);
+            var existing = Find(name, tags) ?? Find(english, tags);
             if (existing != null && rows.All(r => r.Tags.Any(t => t.Id == existing.Id))) continue; // ya la tienen
-            result.Add((existing?.Name ?? name, existing));
+            result.Add((existing?.Label ?? L.T(english, name), existing));
         }
         return result;
     }

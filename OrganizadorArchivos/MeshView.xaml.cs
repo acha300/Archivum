@@ -55,13 +55,13 @@ public partial class MeshView : UserControl
         {
             // Sin Blender solo se puede mostrar la miniatura que Blender guarda dentro del archivo
             try { Thumbnail.Source = BlendFile.LoadThumbnail(path); } catch { }
-            if (Thumbnail.Source == null) ShowMessage("Instala Blender para ver la malla en 3D.");
+            if (Thumbnail.Source == null) ShowMessage(L.T("Install Blender to see the mesh in 3D.", "Instala Blender para ver la malla en 3D."));
             else Loaded3D?.Invoke(this, EventArgs.Empty);
             return;
         }
         LoadingPanel.Visibility = Visibility.Visible;
         LoadingBar.Visibility = Visibility.Visible;
-        LoadingText.Text = "Abriendo con Blender...";
+        LoadingText.Text = L.T("Opening with Blender...", "Abriendo con Blender...");
 
         try
         {
@@ -71,7 +71,7 @@ public partial class MeshView : UserControl
             if (token.IsCancellationRequested) return;
             if (loaded.Count == 0)
             {
-                ShowMessage("Este archivo no tiene mallas para mostrar\n(puede tener solo cámaras, luces u otros datos).");
+                ShowMessage(L.T("This file has no meshes to show\n(it may only contain cameras, lights or other data).", "Este archivo no tiene mallas para mostrar\n(puede tener solo cámaras, luces u otros datos)."));
                 return;
             }
             var built = await BuildSolidAsync(loaded);
@@ -85,20 +85,20 @@ public partial class MeshView : UserControl
             long verts = parts.Sum(p => (long)p.Positions.Length / 3);
             long tris = parts.Sum(p => (long)p.Triangles.Length / 3);
             int textures = parts.SelectMany(p => p.Materials).Select(m => m.Texture).Where(t => t != null).Distinct().Count();
-            Info = $"{parts.Count} objeto(s) · {verts:N0} vértices · {tris:N0} triángulos · {textures} textura(s)";
+            Info = L.T($"{parts.Count} object(s) · {verts:N0} vertices · {tris:N0} triangles · {textures} texture(s)", $"{parts.Count} objeto(s) · {verts:N0} vértices · {tris:N0} triángulos · {textures} textura(s)");
             if (model.MissingTextures > 0)
-                Info += $" · {model.MissingTextures} sin encontrar";
+                Info += L.T($" · {model.MissingTextures} not found", $" · {model.MissingTextures} sin encontrar");
             MissingTextures = model.MissingTextures;
             if (MissingTextures > 0)
             {
                 NoteText.Text = MissingTextures == 1
-                    ? "Falta 1 textura: no está en esta PC ni junto al archivo."
-                    : $"Faltan {MissingTextures} texturas: no están en esta PC ni junto al archivo.";
+                    ? L.T("1 texture is missing: it is not on this PC or next to the file.", "Falta 1 textura: no está en esta PC ni junto al archivo.")
+                    : L.T($"{MissingTextures} textures are missing: they are not on this PC or next to the file.", $"Faltan {MissingTextures} texturas: no están en esta PC ni junto al archivo.");
                 NoteText.Visibility = Visibility.Visible;
             }
         }
         catch (OperationCanceledException) { return; }
-        catch (Exception ex) { ShowMessage("No se pudo mostrar el modelo.\n\n" + ex.Explain()); }
+        catch (Exception ex) { ShowMessage(L.T("The model could not be shown.\n\n", "No se pudo mostrar el modelo.\n\n") + ex.Explain()); }
         Loaded3D?.Invoke(this, EventArgs.Empty);
     }
 

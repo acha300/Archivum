@@ -1,6 +1,7 @@
 ﻿<UserControl x:Class="OrganizadorArchivos.DupsPanel"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:OrganizadorArchivos"
              FontFamily="Segoe UI" FontSize="13">
     <UserControl.Resources>
         <BooleanToVisibilityConverter x:Key="BoolToVis"/>
@@ -59,16 +60,16 @@
         <!-- Título -->
         <DockPanel>
             <Button DockPanel.Dock="Right" Style="{StaticResource GhostButton}" Margin="0" Padding="10,6"
-                    Click="Back_Click" ToolTip="Volver a la lista de archivos">
+                    Click="Back_Click" ToolTip="{local:T 'Back to the file list', 'Volver a la lista de archivos'}">
                 <StackPanel Orientation="Horizontal">
                     <TextBlock Text="&#xE72B;" Style="{StaticResource Icon}"/>
-                    <TextBlock Text="Volver a los archivos" VerticalAlignment="Center"/>
+                    <TextBlock Text="{local:T 'Back to files', 'Volver a los archivos'}" VerticalAlignment="Center"/>
                 </StackPanel>
             </Button>
             <StackPanel VerticalAlignment="Center">
-                <TextBlock Text="Duplicados" FontSize="18" FontWeight="SemiBold"/>
+                <TextBlock Text="{local:T 'Duplicates', 'Duplicados'}" FontSize="18" FontWeight="SemiBold"/>
                 <TextBlock Foreground="{DynamicResource Muted}" FontSize="12" Margin="0,2,0,0" TextWrapping="Wrap"
-                           Text="Marca el archivo que quieres conservar en cada grupo. Nada se borra sin que lo confirmes."/>
+                           Text="{local:T 'Mark the file you want to keep in each group. Nothing is deleted without your confirmation.', 'Marca el archivo que quieres conservar en cada grupo. Nada se borra sin que lo confirmes.'}"/>
             </StackPanel>
         </DockPanel>
 
@@ -78,14 +79,14 @@
             <DockPanel>
                 <Border DockPanel.Dock="Right" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="8"
                         Padding="3" VerticalAlignment="Center" Margin="12,0,0,0"
-                        ToolTip="Qué tan parecidas deben ser dos imágenes para mostrarlas como posible duplicado">
+                        ToolTip="{local:T 'How similar two images must be to show them as possible duplicates', 'Qué tan parecidas deben ser dos imágenes para mostrarlas como posible duplicado'}">
                     <StackPanel Orientation="Horizontal">
-                        <RadioButton x:Name="LevelStrict" Style="{StaticResource Segment}" GroupName="DupLevel" Content="Estricto"
-                                     Checked="Level_Checked" ToolTip="Solo imágenes casi idénticas"/>
+                        <RadioButton x:Name="LevelStrict" Style="{StaticResource Segment}" GroupName="DupLevel" Content="{local:T 'Strict', 'Estricto'}"
+                                     Checked="Level_Checked" ToolTip="{local:T 'Only nearly identical images', 'Solo imágenes casi idénticas'}"/>
                         <RadioButton x:Name="LevelNormal" Style="{StaticResource Segment}" GroupName="DupLevel" Content="Normal"
                                      Margin="3,0,0,0" Checked="Level_Checked"/>
-                        <RadioButton x:Name="LevelWide" Style="{StaticResource Segment}" GroupName="DupLevel" Content="Amplio"
-                                     Margin="3,0,0,0" Checked="Level_Checked" ToolTip="También imágenes con más diferencias (puede haber falsos parecidos)"/>
+                        <RadioButton x:Name="LevelWide" Style="{StaticResource Segment}" GroupName="DupLevel" Content="{local:T 'Loose', 'Amplio'}"
+                                     Margin="3,0,0,0" Checked="Level_Checked" ToolTip="{local:T 'Also images with more differences (there may be false matches)', 'También imágenes con más diferencias (puede haber falsos parecidos)'}"/>
                     </StackPanel>
                 </Border>
                 <StackPanel VerticalAlignment="Center">
@@ -93,7 +94,7 @@
                     <TextBlock x:Name="ScanText" Foreground="{DynamicResource Muted}" FontSize="12" Margin="0,2,0,0" TextWrapping="Wrap"/>
                     <Button x:Name="ResetIgnoredButton" Style="{StaticResource GhostButton}" HorizontalAlignment="Left" Margin="-8,4,0,0"
                             Padding="8,3" FontSize="12" Foreground="{DynamicResource Accent}" Visibility="Collapsed"
-                            Click="ResetIgnored_Click" ToolTip="Volver a mostrar los archivos que marcaste como «no son duplicados»"/>
+                            Click="ResetIgnored_Click" ToolTip="{local:T 'Show again the files you marked as “not duplicates”', 'Volver a mostrar los archivos que marcaste como «no son duplicados»'}"/>
                     <ProgressBar x:Name="ScanBar" Style="{StaticResource SlimBar}" Margin="0,6,0,0" Height="4"
                                  MaxWidth="360" HorizontalAlignment="Left" Width="360" Visibility="Collapsed"/>
                 </StackPanel>
@@ -113,10 +114,10 @@
                                     <DockPanel Margin="0,0,0,6">
                                         <Button DockPanel.Dock="Right" Style="{StaticResource DangerButton}" Margin="6,0,0,0" Padding="12,5"
                                                 Content="{Binding ResolveText}" Tag="{Binding}" Click="Resolve_Click"
-                                                ToolTip="Conserva el archivo marcado y envía los demás a la papelera de reciclaje"/>
+                                                ToolTip="{local:T 'Keeps the marked file and sends the others to the Recycle Bin', 'Conserva el archivo marcado y envía los demás a la papelera de reciclaje'}"/>
                                         <Button DockPanel.Dock="Right" Style="{StaticResource GhostButton}" Margin="0" Padding="10,5"
-                                                Content="No son duplicados" Tag="{Binding}" Click="NotDuplicates_Click"
-                                                ToolTip="Se parecen pero son archivos distintos: no volver a mostrarlos juntos"/>
+                                                Content="{local:T 'Not duplicates', 'No son duplicados'}" Tag="{Binding}" Click="NotDuplicates_Click"
+                                                ToolTip="{local:T 'They look alike but are different files: do not show them together again', 'Se parecen pero son archivos distintos: no volver a mostrarlos juntos'}"/>
                                         <TextBlock Text="{Binding Glyph}" FontFamily="Segoe MDL2 Assets" FontSize="14"
                                                    Foreground="{Binding GlyphBrush}" VerticalAlignment="Center" Margin="0,0,9,0"/>
                                         <StackPanel VerticalAlignment="Center">
@@ -129,7 +130,7 @@
                                             <DataTemplate>
                                                 <Border x:Name="Row" CornerRadius="6" Padding="6,5" Margin="0,2,0,0" Background="Transparent"
                                                         MouseLeftButtonDown="Row_MouseDown" Tag="{Binding}" Cursor="Hand"
-                                                        ToolTip="Clic: conservar este · Doble clic: abrir">
+                                                        ToolTip="{local:T 'Click: keep this one · Double-click: open', 'Clic: conservar este · Doble clic: abrir'}">
                                                     <DockPanel>
                                                         <RadioButton DockPanel.Dock="Left" Style="{StaticResource KeepRadio}" GroupName="{Binding GroupName}"
                                                                      IsChecked="{Binding Keep, Mode=TwoWay}" VerticalAlignment="Center" Margin="0,0,10,0"
@@ -144,14 +145,14 @@
                                                         </Border>
                                                         <Button DockPanel.Dock="Right" Style="{StaticResource GhostButton}" Margin="4,0,0,0" Padding="8,5"
                                                                 Content="&#xE711;" FontFamily="Segoe MDL2 Assets" Tag="{Binding}" Click="RemoveFromGroup_Click"
-                                                                ToolTip="No es duplicado: quitarlo de este grupo" VerticalAlignment="Center"
-                                                                AutomationProperties.Name="{Binding Name, StringFormat='Quitar {0}'}"/>
+                                                                ToolTip="{local:T 'Not a duplicate: remove it from this group', 'No es duplicado: quitarlo de este grupo'}" VerticalAlignment="Center"
+                                                                AutomationProperties.Name="{Binding Name, StringFormat={local:T 'Remove {0}', 'Quitar {0}'}}"/>
                                                         <Button DockPanel.Dock="Right" Style="{StaticResource GhostButton}" Margin="4,0,0,0" Padding="8,5"
                                                                 Content="&#xE838;" FontFamily="Segoe MDL2 Assets" Tag="{Binding}" Click="ShowInFolder_Click"
-                                                                ToolTip="Mostrar en la carpeta" VerticalAlignment="Center"/>
+                                                                ToolTip="{local:T 'Show in folder', 'Mostrar en la carpeta'}" VerticalAlignment="Center"/>
                                                         <Button DockPanel.Dock="Right" Style="{StaticResource GhostButton}" Margin="4,0,0,0" Padding="8,5"
                                                                 Content="&#xE8A7;" FontFamily="Segoe MDL2 Assets" Tag="{Binding}" Click="Open_Click"
-                                                                ToolTip="Abrir" VerticalAlignment="Center"/>
+                                                                ToolTip="{local:T 'Open', 'Abrir'}" VerticalAlignment="Center"/>
                                                         <Border DockPanel.Dock="Right" CornerRadius="9" Padding="8,2" VerticalAlignment="Center" Margin="8,0,0,0"
                                                                 Background="{DynamicResource Hover}">
                                                             <TextBlock Text="{Binding StateText}" FontSize="11"/>
@@ -159,7 +160,7 @@
                                                         <Border DockPanel.Dock="Right" CornerRadius="9" Padding="8,2" VerticalAlignment="Center" Margin="8,0,0,0"
                                                                 Background="{DynamicResource Selected}"
                                                                 Visibility="{Binding Keep, Converter={StaticResource BoolToVis}}">
-                                                            <TextBlock Text="Se conserva" FontSize="11" Foreground="{DynamicResource Text}"/>
+                                                            <TextBlock Text="{local:T 'Keeping', 'Se conserva'}" FontSize="11" Foreground="{DynamicResource Text}"/>
                                                         </Border>
                                                         <StackPanel VerticalAlignment="Center">
                                                             <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>

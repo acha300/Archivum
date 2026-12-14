@@ -18,9 +18,9 @@ public static class PaintFile
 
     public static string? KindName(string path) => Path.GetExtension(path).ToLowerInvariant() switch
     {
-        ".mdp" => "Dibujo de MediBang",
-        ".kra" => "Dibujo de Krita",
-        ".clip" => "Dibujo de Clip Studio",
+        ".mdp" => L.T("MediBang drawing", "Dibujo de MediBang"),
+        ".kra" => L.T("Krita drawing", "Dibujo de Krita"),
+        ".clip" => L.T("Clip Studio drawing", "Dibujo de Clip Studio"),
         _ => null,
     };
 
@@ -81,7 +81,7 @@ public static class PaintFile
     {
         using var zip = new ZipArchive(OpenShared(path), ZipArchiveMode.Read);
         var entry = zip.GetEntry("mergedimage.png") ?? zip.GetEntry("preview.png")
-                    ?? throw new InvalidDataException("El archivo de Krita no trae imagen.");
+                    ?? throw new InvalidDataException(L.T("The Krita file has no image.", "El archivo de Krita no trae imagen."));
         using var s = entry.Open();
         var ms = new MemoryStream();
         s.CopyTo(ms);
@@ -94,7 +94,7 @@ public static class PaintFile
     {
         // Formato: "CSFCHUNK" + tamaño + desplazamiento, y luego bloques "CHNK" + tipo (4 letras) + tamaño (8 bytes, big-endian)
         var b = File.ReadAllBytes(path);
-        if (Encoding.ASCII.GetString(b, 0, 8) != "CSFCHUNK") throw new InvalidDataException("No es un archivo de Clip Studio.");
+        if (Encoding.ASCII.GetString(b, 0, 8) != "CSFCHUNK") throw new InvalidDataException(L.T("Not a Clip Studio file.", "No es un archivo de Clip Studio."));
         long pos = 24;
         while (pos + 16 <= b.Length)
         {
@@ -114,13 +114,13 @@ public static class PaintFile
                     using var cmd = con.CreateCommand();
                     cmd.CommandText = "SELECT ImageData FROM CanvasPreview LIMIT 1";
                     if (cmd.ExecuteScalar() is byte[] png) return Decode(png, 0);
-                    throw new InvalidDataException("El archivo de Clip Studio no trae vista previa.");
+                    throw new InvalidDataException(L.T("The Clip Studio file has no preview.", "El archivo de Clip Studio no trae vista previa."));
                 }
                 finally { try { File.Delete(tmp); } catch { } }
             }
             pos = data + size;
         }
-        throw new InvalidDataException("El archivo de Clip Studio no trae vista previa.");
+        throw new InvalidDataException(L.T("The Clip Studio file has no preview.", "El archivo de Clip Studio no trae vista previa."));
     }
 
     // ---------- MediBang / FireAlpaca ----------
@@ -130,7 +130,7 @@ public static class PaintFile
     static BitmapSource LoadMdp(string path)
     {
         var b = File.ReadAllBytes(path);
-        if (b.Length < 20 || Encoding.ASCII.GetString(b, 0, 7) != "mdipack") throw new InvalidDataException("No es un archivo de MediBang.");
+        if (b.Length < 20 || Encoding.ASCII.GetString(b, 0, 7) != "mdipack") throw new InvalidDataException(L.T("Not a MediBang file.", "No es un archivo de MediBang."));
         int xmlLen = BitConverter.ToInt32(b, 12);
         var xml = XDocument.Parse(Encoding.UTF8.GetString(b, 20, xmlLen)).Root!;
 
@@ -154,7 +154,7 @@ public static class PaintFile
         catch
         {
             // Si algo falla con las capas, se usa la miniatura que guarda MediBang
-            var th = xml.Element("Thumb") ?? throw new InvalidDataException("Sin miniatura.");
+            var th = xml.Element("Thumb") ?? throw new InvalidDataException(L.T("No thumbnail.", "Sin miniatura."));
             var raw = Read(b, blocks[(string?)th.Attribute("bin") ?? "thumb"]);
             int tw = Int(th, "width"), tH = Int(th, "height");
             return BitmapSource.Create(tw, tH, 96, 96, PixelFormats.Bgra32, null, raw, tw * 4);
@@ -174,7 +174,7 @@ public static class PaintFile
 
     static BitmapSource CompositeMdp(byte[] b, XElement xml, Dictionary<string, Block> blocks, int w, int h)
     {
-        if (w <= 0 || h <= 0 || (long)w * h > 120_000_000) throw new InvalidDataException("Tamaño no válido.");
+        if (w <= 0 || h <= 0 || (long)w * h > 120_000_000) throw new InvalidDataException(L.T("Invalid size.", "Tamaño no válido."));
         var canvas = new byte[w * h * 4];   // BGRA premultiplicado
         var baseAlpha = new byte[w * h];    // alfa de la última capa normal (para las capas "recortadas")
 

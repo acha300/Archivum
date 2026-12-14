@@ -20,10 +20,10 @@
             </ScrollViewer>
         </Border>
 
-        <TextBlock Text="Año (carpeta donde se guardará)" FontWeight="SemiBold" Margin="0,16,0,6"/>
+        <TextBlock Text="{local:T 'Year (folder where it will be stored)', 'Año (carpeta donde se guardará)'}" FontWeight="SemiBold" Margin="0,16,0,6"/>
         <ComboBox x:Name="YearCombo" Width="140" HorizontalAlignment="Left" Padding="8,5"/>
 
-        <TextBlock Text="Etiquetas" FontWeight="SemiBold" Margin="0,16,0,2"/>
+        <TextBlock Text="{local:T 'Tags', 'Etiquetas'}" FontWeight="SemiBold" Margin="0,16,0,2"/>
         <TextBlock x:Name="TagsHint" Foreground="{DynamicResource Muted}" FontSize="12" TextWrapping="Wrap"
                    Margin="0,0,0,6" Visibility="Collapsed"/>
         <ItemsControl x:Name="TagsList" ItemsPanel="{StaticResource WrapPanelTemplate}">
@@ -34,27 +34,27 @@
                                   IsEnabled="{Binding IsEnabled}"
                                   ToolTip="{Binding Tip}"
                                   Tag="{Binding FileTag.Brush}"
-                                  Content="{Binding FileTag.Name}"/>
+                                  Content="{Binding FileTag.Label}"/>
                 </DataTemplate>
             </ItemsControl.ItemTemplate>
         </ItemsControl>
-        <TextBlock x:Name="NoTagsText" Text="Todavía no tienes etiquetas. Escribe una abajo para crearla."
+        <TextBlock x:Name="NoTagsText" Text="{local:T 'You have no tags yet. Type one below to create it.', 'Todavía no tienes etiquetas. Escribe una abajo para crearla.'}"
                    Foreground="{DynamicResource Muted}" TextWrapping="Wrap"/>
 
         <DockPanel Margin="0,8,0,0">
-            <Button DockPanel.Dock="Right" Content="Crear etiqueta" Margin="6,0,0,0" Click="AddTag_Click"/>
+            <Button DockPanel.Dock="Right" Content="{local:T 'Create tag', 'Crear etiqueta'}" Margin="6,0,0,0" Click="AddTag_Click"/>
             <TextBox x:Name="NewTagBox" Padding="6,5" MaxLength="30" PreviewKeyDown="NewTagBox_PreviewKeyDown"
-                     ToolTip="Nombre de la nueva etiqueta"/>
+                     ToolTip="{local:T 'Name of the new tag', 'Nombre de la nueva etiqueta'}"/>
         </DockPanel>
 
         <StackPanel x:Name="MovePanel" Margin="0,18,0,0" Visibility="Collapsed">
-            <CheckBox x:Name="MoveBox" Content="Quitar de donde estaban (mover)"/>
-            <TextBlock Text="Si la desmarcas, también se quedan en su lugar original."
+            <CheckBox x:Name="MoveBox" Content="{local:T 'Remove from the original location (move)', 'Quitar de donde estaban (mover)'}"/>
+            <TextBlock Text="{local:T 'If unchecked, the files also stay in their original place.', 'Si la desmarcas, también se quedan en su lugar original.'}"
                        Foreground="{DynamicResource Muted}" FontSize="12" TextWrapping="Wrap" Margin="24,2,0,0"/>
         </StackPanel>
 
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,22,0,0">
-            <Button Content="Cancelar" IsCancel="True"/>
+            <Button Content="{local:T 'Cancel', 'Cancelar'}" IsCancel="True"/>
             <Button x:Name="OkButton" Style="{StaticResource PrimaryButton}" IsDefault="True" Margin="4,0,0,0" Click="Ok_Click"/>
         </StackPanel>
     </StackPanel>

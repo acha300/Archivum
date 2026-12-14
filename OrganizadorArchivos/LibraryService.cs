@@ -444,14 +444,14 @@ public class LibraryService
     /// <summary>Revisa un nombre nuevo. Devuelve el problema, o null si se puede usar.</summary>
     public static string? CheckName(string dir, string oldName, string newName)
     {
-        if (string.IsNullOrWhiteSpace(newName)) return "Escribe un nombre.";
+        if (string.IsNullOrWhiteSpace(newName)) return L.T("Enter a name.", "Escribe un nombre.");
         var bad = newName.Where(c => Path.GetInvalidFileNameChars().Contains(c)).Distinct().ToList();
-        if (bad.Count > 0) return "El nombre no puede tener estos caracteres:  \\ / : * ? \" < > |";
-        if (ReservedNames.Contains(Path.GetFileNameWithoutExtension(newName))) return "Windows no permite ese nombre.";
-        if (newName.Length > 200) return "El nombre es demasiado largo.";
+        if (bad.Count > 0) return L.T("The name cannot contain these characters:  \\ / : * ? \" < > |", "El nombre no puede tener estos caracteres:  \\ / : * ? \" < > |");
+        if (ReservedNames.Contains(Path.GetFileNameWithoutExtension(newName))) return L.T("Windows does not allow that name.", "Windows no permite ese nombre.");
+        if (newName.Length > 200) return L.T("The name is too long.", "El nombre es demasiado largo.");
         bool onlyCase = newName.Equals(oldName, StringComparison.OrdinalIgnoreCase);
         if (!onlyCase && (File.Exists(Path.Combine(dir, newName)) || Directory.Exists(Path.Combine(dir, newName))))
-            return "Ya hay un archivo o carpeta con ese nombre aquí.";
+            return L.T("There is already a file or folder with that name here.", "Ya hay un archivo o carpeta con ese nombre aquí.");
         return null;
     }
 
@@ -556,7 +556,7 @@ public class LibraryService
         {
             var trimmed = Path.TrimEndingDirectorySeparator(folder);
             var folderName = Path.GetFileName(trimmed);
-            if (string.IsNullOrEmpty(folderName)) folderName = "Unidad " + trimmed[0]; // p. ej. "D:\" -> "Unidad D"
+            if (string.IsNullOrEmpty(folderName)) folderName = L.T("Drive ", "Unidad ") + trimmed[0]; // p. ej. "D:\" -> "Unidad D"
             var top = UniqueName(yearDir, folderName, reserved, isFolder: true);
             topFolders?.Add(top);
 
@@ -627,7 +627,7 @@ public class LibraryService
     {
         var target = Path.Combine(YearFolder(year), job.TargetRelative);
         Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-        if (File.Exists(target)) throw new IOException("Ya existe un archivo con ese nombre en el destino.");
+        if (File.Exists(target)) throw new IOException(L.T("A file with that name already exists in the destination.", "Ya existe un archivo con ese nombre en el destino."));
         if (string.Equals(Path.GetPathRoot(Path.GetFullPath(job.Source)), Path.GetPathRoot(Path.GetFullPath(target)), StringComparison.OrdinalIgnoreCase))
         {
             File.Move(job.Source, target);
@@ -640,7 +640,7 @@ public class LibraryService
             if (!RootMover.Hash(target, CancellationToken.None).Equals(hash, StringComparison.OrdinalIgnoreCase))
             {
                 File.Delete(target);
-                throw new IOException("La copia no es idéntica al original.");
+                throw new IOException(L.T("The copy is not identical to the original.", "La copia no es idéntica al original."));
             }
         }
         catch
@@ -818,6 +818,6 @@ public class LibraryService
         };
         int result = SHFileOperation(ref op);
         if (result != 0 || op.fAnyOperationsAborted)
-            throw new IOException($"No se pudo enviar a la papelera (código {result}).");
+            throw new IOException(L.T($"Could not send it to the Recycle Bin (code {result}).", $"No se pudo enviar a la papelera (código {result})."));
     }
 }

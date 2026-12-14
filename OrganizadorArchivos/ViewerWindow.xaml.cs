@@ -22,8 +22,8 @@ public partial class ViewerWindow : Window
     {
         var row = items[index];
         NameText.Text = row.Name;
-        Title = $"{row.Name} — Visor";
-        CounterText.Text = items.Count > 1 ? $"{index + 1} de {items.Count}" : "";
+        Title = L.T($"{row.Name} — Viewer", $"{row.Name} — Visor");
+        CounterText.Text = items.Count > 1 ? L.T($"{index + 1} of {items.Count}", $"{index + 1} de {items.Count}") : "";
         PrevButton.IsEnabled = index > 0;
         NextButton.IsEnabled = index < items.Count - 1;
         PrevButton.Visibility = NextButton.Visibility = items.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
@@ -62,7 +62,7 @@ public partial class ViewerWindow : Window
         try { Process.Start(new ProcessStartInfo(items[index].FullPath) { UseShellExecute = true }); }
         catch (Exception ex)
         {
-            AppDialog.Show(this, "No se pudo abrir el archivo.\n\n" + ex.Explain(), "Visor",
+            AppDialog.Show(this, L.T("The file could not be opened.\n\n", "No se pudo abrir el archivo.\n\n") + ex.Explain(), L.T("Viewer", "Visor"),
                 MessageBoxButton.OK, MessageBoxImage.Error);
         }
     }

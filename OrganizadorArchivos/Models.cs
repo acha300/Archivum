@@ -27,15 +27,25 @@ public class FileTag
 
     public const string FavoriteName = "Favorito";
 
+    // Las etiquetas base se guardan siempre con el mismo nombre; en pantalla salen en el idioma de la app
+    const string UniqueNameEn = "folder", FavoriteNameEn = "Favorite";
+
+    /// <summary>Nombre para mostrar.</summary>
+    [JsonIgnore]
+    public string Label => L.Spanish ? Name : IsUnique ? UniqueNameEn : IsFavorite ? FavoriteNameEn : Name;
+
+    /// <summary>¿Se llama así, como se guarda o como se ve en pantalla?</summary>
+    public bool IsNamed(string name) =>
+        Name.Trim().Equals(name, StringComparison.CurrentCultureIgnoreCase) || Label.Equals(name, StringComparison.CurrentCultureIgnoreCase);
+
     /// <summary>Etiquetas base («carpeta» y «Favorito»): fijas, no se pueden renombrar, fusionar ni eliminar.</summary>
     [JsonIgnore]
     public bool IsBase => IsUnique || IsFavorite;
 
     public static bool IsBaseName(string name) =>
-        name.Trim().Equals(UniqueName, StringComparison.CurrentCultureIgnoreCase)
-        || name.Trim().Equals(FavoriteName, StringComparison.CurrentCultureIgnoreCase);
+        new[] { UniqueName, FavoriteName, UniqueNameEn, FavoriteNameEn }.Contains(name.Trim(), StringComparer.CurrentCultureIgnoreCase);
 
-    public override string ToString() => Name;
+    public override string ToString() => Label;
 }
 
 /// <summary>Reglas de la etiqueta única «carpeta».</summary>
@@ -55,9 +65,9 @@ public static class TagRules
 
     /// <summary>Por qué no se puede poner (para el globo de ayuda).</summary>
     public static string BlockReason(FileTag tag, bool isFolder = false) =>
-        tag.IsFavorite && isFolder ? $"Las carpetas no pueden tener «{FileTag.FavoriteName}»; solo los archivos."
-        : tag.IsUnique ? $"Ya está confirmado con otras etiquetas: quítalas primero para poner «{FileTag.UniqueName}»."
-        : $"Ya está confirmado como «{FileTag.UniqueName}»: quítale esa etiqueta primero.";
+        tag.IsFavorite && isFolder ? L.T($"Folders cannot have “Favorite”; only files can.", $"Las carpetas no pueden tener «{FileTag.FavoriteName}»; solo los archivos.")
+        : tag.IsUnique ? L.T($"Already confirmed with other tags: remove them first to apply “folder”.", $"Ya está confirmado con otras etiquetas: quítalas primero para poner «{FileTag.UniqueName}».")
+        : L.T($"Already confirmed as “folder”: remove that tag first.", $"Ya está confirmado como «{FileTag.UniqueName}»: quítale esa etiqueta primero.");
 
     /// <summary>Pone la etiqueta respetando que «carpeta» va sola (sin confirmar: la reemplaza).</summary>
     public static List<string> Add(List<string> ids, FileTag tag, IDictionary<string, FileTag> all)
@@ -164,6 +174,8 @@ public class AppConfig
     public bool ArchiveInfoShown { get; set; }
     /// <summary>Qué tan parecidas deben ser dos imágenes para ser «posible duplicado»: 0 estricto, 1 normal, 2 amplio.</summary>
     public int DupLevel { get; set; } = 1;
+    /// <summary>Idioma de la app: "en" (el principal) o "es".</summary>
+    public string Language { get; set; } = "en";
     /// <summary>Carpeta de destino de un traslado de la carpeta principal que quedó a medias (null = ninguno).</summary>
     public string? PendingMove { get; set; }
     /// <summary>Mostrar las etiquetas sugeridas según el tipo de archivo en la vista previa.</summary>
@@ -211,7 +223,7 @@ public class TagChoice : INotifyPropertyChanged
 
     /// <summary>Nombre + atajo (o por qué está bloqueada), para el globo de ayuda.</summary>
     public string Tip => !isEnabled ? TagRules.BlockReason(FileTag, FileTag.IsFavorite)
-        : Hint == null ? FileTag.Name : $"{FileTag.Name} · {Hint}";
+        : Hint == null ? FileTag.Label : $"{FileTag.Label} · {Hint}";
 
     bool isEnabled = true;
     /// <summary>Apagada cuando la regla de «carpeta» no deja ponerla.</summary>
@@ -285,7 +297,7 @@ public class FileRow : INotifyPropertyChanged
         Year = year;
         AddedAt = folder?.AddedAt ?? SafeCreationTime(fullPath);
         FileCount = fileCount;
-        SizeText = fileCount == 1 ? "1 archivo" : $"{fileCount} archivos";
+        SizeText = fileCount == 1 ? L.T("1 file", "1 archivo") : L.T($"{fileCount} files", $"{fileCount} archivos");
     }
 
     /// <summary>Datos del archivo (null si es carpeta).</summary>
@@ -303,7 +315,7 @@ public class FileRow : INotifyPropertyChanged
     public string Folder => System.IO.Path.GetDirectoryName(RelativePath) ?? "";
     public int Year { get; }
     public DateTime AddedAt { get; }
-    public string DateText => AddedAt.ToString("dd/MM/yyyy HH:mm");
+    public string DateText => L.DayTime(AddedAt);
     public string SizeText { get; }
     /// <summary>Ícono (Segoe MDL2 Assets) y color según el tipo: carpeta, foto, video, Blender, dibujo u otro.</summary>
     public string Icon => IconOf(Kind);
@@ -449,10 +461,10 @@ public static class TagNames
     public static string? Validate(string name, IEnumerable<FileTag> existing, FileTag? except = null)
     {
         name = name.Trim();
-        if (name.Length == 0) return "Escribe un nombre para la etiqueta.";
-        if (name.Length > MaxLength) return $"El nombre puede tener como máximo {MaxLength} caracteres.";
-        var same = existing.FirstOrDefault(t => t != except && t.Name.Trim().Equals(name, StringComparison.CurrentCultureIgnoreCase));
-        if (same != null) return $"Ya existe una etiqueta llamada «{same.Name}».";
+        if (name.Length == 0) return L.T("Enter a name for the tag.", "Escribe un nombre para la etiqueta.");
+        if (name.Length > MaxLength) return L.T($"The name can have at most {MaxLength} characters.", $"El nombre puede tener como máximo {MaxLength} caracteres.");
+        var same = existing.FirstOrDefault(t => t != except && t.IsNamed(name));
+        if (same != null) return L.T($"A tag named “{same.Label}” already exists.", $"Ya existe una etiqueta llamada «{same.Name}».");
         return null;
     }
 }

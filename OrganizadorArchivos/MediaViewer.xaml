@@ -155,9 +155,9 @@
         <!-- Páginas del PDF (también con la rueda del mouse) -->
         <DockPanel x:Name="PdfControls" Grid.Row="1" Margin="8,6" Visibility="Collapsed" HorizontalAlignment="Center">
             <Button x:Name="PrevPageButton" DockPanel.Dock="Left" Width="38" Padding="0,5" Focusable="False"
-                    FontFamily="Segoe MDL2 Assets" Content="&#xE76B;" Click="PrevPage_Click" ToolTip="Página anterior"/>
+                    FontFamily="Segoe MDL2 Assets" Content="&#xE76B;" Click="PrevPage_Click" ToolTip="{local:T 'Previous page', 'Página anterior'}"/>
             <Button x:Name="NextPageButton" DockPanel.Dock="Right" Width="38" Padding="0,5" Focusable="False"
-                    FontFamily="Segoe MDL2 Assets" Content="&#xE76C;" Click="NextPage_Click" ToolTip="Página siguiente"/>
+                    FontFamily="Segoe MDL2 Assets" Content="&#xE76C;" Click="NextPage_Click" ToolTip="{local:T 'Next page', 'Página siguiente'}"/>
             <TextBlock x:Name="PageText" Foreground="#E5E7EB" FontSize="12" VerticalAlignment="Center" Margin="12,0"/>
         </DockPanel>
 
@@ -175,14 +175,14 @@
                 <ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
             <Button x:Name="PlayButton" Grid.Row="1" Style="{StaticResource PlayerButton}" Background="#2563EB" Foreground="White"
-                    FontSize="14" Content="&#xF5B0;" Click="PlayButton_Click" ToolTip="Reproducir / Pausar (Espacio)"/>
+                    FontSize="14" Content="&#xF5B0;" Click="PlayButton_Click" ToolTip="{local:T 'Play / Pause (Space)', 'Reproducir / Pausar (Espacio)'}"/>
             <DockPanel x:Name="SeekPanel" Grid.Row="1" Grid.Column="1" VerticalAlignment="Center" Margin="8,0">
                 <TextBlock x:Name="TimeText" DockPanel.Dock="Right" Foreground="#E5E7EB" FontSize="12"
                            VerticalAlignment="Center" Margin="8,0,0,0" Text="0:00 / 0:00"/>
                 <Slider x:Name="SeekSlider" Style="{StaticResource PlayerSlider}" ValueChanged="SeekSlider_ValueChanged"/>
             </DockPanel>
             <Button x:Name="MuteButton" Grid.Row="1" Grid.Column="2" Style="{StaticResource PlayerButton}" Content="&#xE995;"
-                    Click="MuteButton_Click" ToolTip="Silenciar"/>
+                    Click="MuteButton_Click" ToolTip="{local:T 'Mute', 'Silenciar'}"/>
             <Slider x:Name="VolumeSlider" Grid.Row="1" Grid.Column="3" Style="{StaticResource PlayerSlider}" Width="96" Maximum="100"
                     Margin="2,0,0,0" ValueChanged="VolumeSlider_ValueChanged"/>
         </Grid>

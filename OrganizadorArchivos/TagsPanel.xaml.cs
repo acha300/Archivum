@@ -51,7 +51,7 @@ public partial class TagsPanel : UserControl
 
     List<(FileTag Tag, int Count)> Items() => svc == null ? new() :
         svc.Data.Tags
-            .OrderBy(t => t.Name, StringComparer.CurrentCultureIgnoreCase)
+            .OrderBy(t => t.Label, StringComparer.CurrentCultureIgnoreCase)
             .Select(t => (t, svc.CountFilesWithTag(t)))
             .ToList();
 
@@ -71,9 +71,9 @@ public partial class TagsPanel : UserControl
 
         if (!IsVisible) return; // las burbujas se ponen al día cuando se abra el panel
         TagList.ItemsSource = items.Select(i => new TagItem(i.Tag, i.Count, i.Tag == selected)).ToList();
-        CountText.Text = items.Count == 1 ? "1 etiqueta" : $"{items.Count} etiquetas";
+        CountText.Text = items.Count == 1 ? L.T("1 tag", "1 etiqueta") : L.T($"{items.Count} tags", $"{items.Count} etiquetas");
         int unused = svc.UnusedTags().Count;
-        CleanButton.Content = $"Limpiar sin uso ({unused})";
+        CleanButton.Content = L.T($"Clean up unused ({unused})", $"Limpiar sin uso ({unused})");
         CleanButton.Visibility = unused > 0 ? Visibility.Visible : Visibility.Collapsed;
         Bubbles.SetTags(items, newOnesFall: opening);
         Bubbles.Highlight = selected;
@@ -83,8 +83,8 @@ public partial class TagsPanel : UserControl
     {
         if (tag == null) { CloseEditor(); return; }
         selected = tag;
-        EditorTitle.Text = $"Editar «{tag.Name}»";
-        NameBox.Text = tag.Name;
+        EditorTitle.Text = L.T($"Edit “{tag.Label}”", $"Editar «{tag.Name}»");
+        NameBox.Text = tag.Label;
         SetColor(tag.Color);
         // «carpeta» y «Favorito» son etiquetas base: solo se les puede cambiar el color
         bool isBase = tag.IsBase;
@@ -94,7 +94,7 @@ public partial class TagsPanel : UserControl
         BaseNote.Visibility = isBase ? Visibility.Visible : Visibility.Collapsed;
         MergeTarget.ItemsSource = svc?.Data.Tags
             .Where(t => t != tag && !t.IsBase)
-            .OrderBy(t => t.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
+            .OrderBy(t => t.Label, StringComparer.CurrentCultureIgnoreCase).ToList();
         MergeTarget.SelectedItem = null;
         Editor.Visibility = Visibility.Visible;
         Bubbles.Highlight = tag;
@@ -143,8 +143,8 @@ public partial class TagsPanel : UserControl
         bool pie = ViewPie.IsChecked == true;
         Bubbles.PieMode = pie;
         HintText.Text = pie
-            ? "Cuántos elementos tiene cada etiqueta. Clic para editarla, doble clic para ver sus archivos."
-            : "Arrastra y lanza las burbujas. Clic para editarla, doble clic para ver sus archivos.";
+            ? L.T("How many items each tag has. Click to edit it, double-click to see its files.", "Cuántos elementos tiene cada etiqueta. Clic para editarla, doble clic para ver sus archivos.")
+            : L.T("Drag and throw the bubbles. Click to edit a tag, double-click to see its files.", "Arrastra y lanza las burbujas. Clic para editarla, doble clic para ver sus archivos.");
     }
 
     // ---------- Eventos ----------
@@ -174,12 +174,12 @@ public partial class TagsPanel : UserControl
         var name = NewTagBox.Text.Trim();
         if (name.Length == 0) return;
 
-        var tag = svc.Data.Tags.FirstOrDefault(t => t.Name.Equals(name, StringComparison.CurrentCultureIgnoreCase));
+        var tag = svc.Data.Tags.FirstOrDefault(t => t.IsNamed(name));
         if (tag == null)
         {
             if (TagNames.Validate(name, svc.Data.Tags) is string problem)
             {
-                AppDialog.Show(Owner, problem, "Nueva etiqueta", MessageBoxButton.OK, MessageBoxImage.Information);
+                AppDialog.Show(Owner, problem, L.T("New tag", "Nueva etiqueta"), MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
             }
             tag = new FileTag { Name = name, Color = ColorUtil.NextColor(svc.Data.Tags.Count) };
@@ -202,21 +202,21 @@ public partial class TagsPanel : UserControl
     {
         if (svc == null || selected == null) return;
         var name = selected.IsBase ? selected.Name : NameBox.Text.Trim(); // las etiquetas base no se renombran
-        if (TagNames.Validate(name, svc.Data.Tags, selected) is string problem)
+        if (name != selected.Name && TagNames.Validate(name, svc.Data.Tags, selected) is string problem)
         {
-            AppDialog.Show(Owner, problem, "Etiquetas", MessageBoxButton.OK, MessageBoxImage.Information);
+            AppDialog.Show(Owner, problem, L.T("Tags", "Etiquetas"), MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }
         // Renombrar a «carpeta» o «Favorito» la convertiría en una etiqueta base
-        if (!selected.IsBase && FileTag.IsBaseName(name))
+        if (!selected.IsBase && name != selected.Name && FileTag.IsBaseName(name))
         {
-            AppDialog.Show(Owner, $"«{name}» es el nombre de una etiqueta base; elige otro.", "Etiquetas",
+            AppDialog.Show(Owner, L.T($"“{name}” is the name of a built-in tag; choose another.", $"«{name}» es el nombre de una etiqueta base; elige otro."), L.T("Tags", "Etiquetas"),
                 MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }
         selected.Name = name;
         selected.Color = selectedColor;
-        EditorTitle.Text = $"Editar «{name}»";
+        EditorTitle.Text = L.T($"Edit “{selected.Label}”", $"Editar «{name}»");
         Changed?.Invoke();
     }
 
@@ -230,9 +230,9 @@ public partial class TagsPanel : UserControl
         if (svc == null || selected is not FileTag tag || tag.IsBase) return;
         int count = svc.CountFilesWithTag(tag);
         var msg = count == 0
-            ? $"¿Eliminar la etiqueta «{tag.Name}»?"
-            : $"¿Eliminar la etiqueta «{tag.Name}»?\nSe quitará de {count} archivo(s) o carpeta(s). Los archivos NO se borran.";
-        if (AppDialog.Show(Owner, msg, "Eliminar etiqueta", MessageBoxButton.YesNo, MessageBoxImage.Warning, "Eliminar", "Cancelar")
+            ? L.T($"Delete the tag “{tag.Name}”?", $"¿Eliminar la etiqueta «{tag.Name}»?")
+            : L.T($"Delete the tag “{tag.Name}”?\nIt will be removed from {count} file(s) or folder(s). The files are NOT deleted.", $"¿Eliminar la etiqueta «{tag.Name}»?\nSe quitará de {count} archivo(s) o carpeta(s). Los archivos NO se borran.");
+        if (AppDialog.Show(Owner, msg, L.T("Delete tag", "Eliminar etiqueta"), MessageBoxButton.YesNo, MessageBoxImage.Warning, L.T("Delete", "Eliminar"), L.T("Cancel", "Cancelar"))
             != MessageBoxResult.Yes) return;
         svc.DeleteTag(tag);
         CloseEditor();
@@ -244,14 +244,14 @@ public partial class TagsPanel : UserControl
         if (svc == null || selected is not FileTag source || source.IsBase) return;
         if (MergeTarget.SelectedItem is not FileTag target)
         {
-            AppDialog.Show(Owner, "Elige con qué etiqueta fusionarla.", "Fusionar", MessageBoxButton.OK, MessageBoxImage.Information);
+            AppDialog.Show(Owner, L.T("Choose which tag to merge it into.", "Elige con qué etiqueta fusionarla."), L.T("Merge", "Fusionar"), MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }
         int count = svc.CountFilesWithTag(source);
-        var msg = $"¿Fusionar «{source.Name}» en «{target.Name}»?\n\n"
-            + (count == 0 ? "Ningún archivo la usa." : $"{count} archivo(s) o carpeta(s) pasarán a tener «{target.Name}».")
-            + $"\n«{source.Name}» se eliminará.";
-        if (AppDialog.Show(Owner, msg, "Fusionar etiquetas", MessageBoxButton.YesNo, MessageBoxImage.Question, "Fusionar", "Cancelar")
+        var msg = L.T($"Merge “{source.Name}” into “{target.Name}”?\n\n", $"¿Fusionar «{source.Name}» en «{target.Name}»?\n\n")
+            + (count == 0 ? L.T("No file uses it.", "Ningún archivo la usa.") : L.T($"{count} file(s) or folder(s) will get “{target.Name}”.", $"{count} archivo(s) o carpeta(s) pasarán a tener «{target.Name}»."))
+            + L.T($"\n“{source.Name}” will be deleted.", $"\n«{source.Name}» se eliminará.");
+        if (AppDialog.Show(Owner, msg, L.T("Merge tags", "Fusionar etiquetas"), MessageBoxButton.YesNo, MessageBoxImage.Question, L.T("Merge", "Fusionar"), L.T("Cancel", "Cancelar"))
             != MessageBoxResult.Yes) return;
         svc.MergeTag(source, target);
         Select(target);
@@ -261,13 +261,13 @@ public partial class TagsPanel : UserControl
     void CleanUnused_Click(object sender, RoutedEventArgs e)
     {
         if (svc == null) return;
-        var unused = svc.UnusedTags().OrderBy(t => t.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
+        var unused = svc.UnusedTags().OrderBy(t => t.Label, StringComparer.CurrentCultureIgnoreCase).ToList();
         if (unused.Count == 0) return;
         var names = string.Join("\n", unused.Take(12).Select(t => "• " + t.Name))
-            + (unused.Count > 12 ? $"\n… y {unused.Count - 12} más" : "");
-        var msg = (unused.Count == 1 ? "Esta etiqueta no la usa ningún archivo:" : $"Estas {unused.Count} etiquetas no las usa ningún archivo:")
-            + $"\n\n{names}\n\n¿Eliminarlas?";
-        if (AppDialog.Show(Owner, msg, "Limpiar etiquetas sin uso", MessageBoxButton.YesNo, MessageBoxImage.Warning, "Eliminar", "Cancelar")
+            + (unused.Count > 12 ? L.T($"\n… and {unused.Count - 12} more", $"\n… y {unused.Count - 12} más") : "");
+        var msg = (unused.Count == 1 ? L.T("No file uses this tag:", "Esta etiqueta no la usa ningún archivo:") : L.T($"No file uses these {unused.Count} tags:", $"Estas {unused.Count} etiquetas no las usa ningún archivo:"))
+            + L.T($"\n\n{names}\n\nDelete them?", $"\n\n{names}\n\n¿Eliminarlas?");
+        if (AppDialog.Show(Owner, msg, L.T("Clean up unused tags", "Limpiar etiquetas sin uso"), MessageBoxButton.YesNo, MessageBoxImage.Warning, L.T("Delete", "Eliminar"), L.T("Cancel", "Cancelar"))
             != MessageBoxResult.Yes) return;
         foreach (var t in unused) svc.DeleteTag(t);
         if (selected != null && unused.Contains(selected)) CloseEditor();

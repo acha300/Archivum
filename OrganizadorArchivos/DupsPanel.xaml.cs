@@ -68,19 +68,19 @@ public partial class DupsPanel : UserControl
     {
         if (scanning && scanTotal > 0)
         {
-            ScanText.Text = $"Analizando archivos: {scanDone:N0} de {scanTotal:N0}… (puedes seguir usando la app)";
+            ScanText.Text = L.T($"Analyzing files: {scanDone:N0} of {scanTotal:N0}… (you can keep using the app)", $"Analizando archivos: {scanDone:N0} de {scanTotal:N0}… (puedes seguir usando la app)");
             ScanBar.Visibility = Visibility.Visible;
             ScanBar.Maximum = scanTotal;
             ScanBar.Value = scanDone;
         }
         else if (scanning)
         {
-            ScanText.Text = "Revisando archivos…";
+            ScanText.Text = L.T("Checking files…", "Revisando archivos…");
             ScanBar.Visibility = Visibility.Collapsed;
         }
         else
         {
-            ScanText.Text = "Exactos: mismo contenido (SHA-256). Parecidos: imágenes que se ven casi iguales.";
+            ScanText.Text = L.T("Exact: same content (SHA-256). Similar: images that look almost the same.", "Exactos: mismo contenido (SHA-256). Parecidos: imágenes que se ven casi iguales.");
             ScanBar.Visibility = Visibility.Collapsed;
         }
     }
@@ -184,19 +184,19 @@ public partial class DupsPanel : UserControl
         long wasted = groups.Sum(g => g.Files.Sum(f => f.HashSize) - g.Files.Max(f => f.HashSize));
         int extra = groups.Sum(g => g.Files.Count - 1);
         int exact = groups.Count(g => g.Exact);
-        SummaryText.Text = groups.Count == 0 ? "No hay duplicados"
-            : $"{groups.Count:N0} {(groups.Count == 1 ? "grupo" : "grupos")} " +
-              $"({exact:N0} {(exact == 1 ? "exacto" : "exactos")}, {groups.Count - exact:N0} {(groups.Count - exact == 1 ? "parecido" : "parecidos")}) · " +
-              $"{extra:N0} {(extra == 1 ? "archivo de más" : "archivos de más")} · {FileVM.FormatBytes(wasted)} se pueden liberar";
+        SummaryText.Text = groups.Count == 0 ? L.T("No duplicates", "No hay duplicados")
+            : L.T($"{groups.Count:N0} {(groups.Count == 1 ? "group" : "groups")} ", $"{groups.Count:N0} {(groups.Count == 1 ? "grupo" : "grupos")} ") +
+              L.T($"({exact:N0} exact, {groups.Count - exact:N0} similar) · ", $"({exact:N0} {(exact == 1 ? "exacto" : "exactos")}, {groups.Count - exact:N0} {(groups.Count - exact == 1 ? "parecido" : "parecidos")}) · ") +
+              L.T($"{extra:N0} extra {(extra == 1 ? "file" : "files")} · {FileVM.FormatBytes(wasted)} can be freed", $"{extra:N0} {(extra == 1 ? "archivo de más" : "archivos de más")} · {FileVM.FormatBytes(wasted)} se pueden liberar");
         EmptyText.Visibility = groups.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         EmptyText.Text = scanning
-            ? "Todavía se están analizando los archivos; los grupos irán apareciendo."
-            : "No se encontraron archivos repetidos ni imágenes parecidas.";
+            ? L.T("Files are still being analyzed; groups will appear as they are found.", "Todavía se están analizando los archivos; los grupos irán apareciendo.")
+            : L.T("No repeated files or similar images were found.", "No se encontraron archivos repetidos ni imágenes parecidas.");
         MoreText.Visibility = groups.Count > MaxGroupsShown ? Visibility.Visible : Visibility.Collapsed;
-        MoreText.Text = $"Se muestran los primeros {MaxGroupsShown} grupos de {groups.Count:N0}. Resuelve estos para ver los demás.";
+        MoreText.Text = L.T($"Showing the first {MaxGroupsShown} of {groups.Count:N0} groups. Resolve these to see the rest.", $"Se muestran los primeros {MaxGroupsShown} grupos de {groups.Count:N0}. Resuelve estos para ver los demás.");
         int ignored = svc?.Data.DupIgnored.Count ?? 0;
         ResetIgnoredButton.Visibility = ignored > 0 ? Visibility.Visible : Visibility.Collapsed;
-        ResetIgnoredButton.Content = $"Restablecer descartados ({ignored:N0} {(ignored == 1 ? "par" : "pares")})";
+        ResetIgnoredButton.Content = L.T($"Reset dismissed ({ignored:N0} {(ignored == 1 ? "pair" : "pairs")})", $"Restablecer descartados ({ignored:N0} {(ignored == 1 ? "par" : "pares")})");
         UpdateScanText();
         Changed?.Invoke(extra);
     }
@@ -268,13 +268,13 @@ public partial class DupsPanel : UserControl
         if (trash.Count == 0) return;
 
         var list = string.Join("\n", trash.Take(10).Select(f => "• " + f.RelPath)) +
-                   (trash.Count > 10 ? $"\n… y {trash.Count - 10} más" : "");
-        var msg = $"Se conservará «{keep.RelPath}».\n\n" +
-                  $"{(trash.Count == 1 ? "Este archivo se enviará" : $"Estos {trash.Count} archivos se enviarán")} a la papelera de reciclaje de Windows:\n{list}";
+                   (trash.Count > 10 ? L.T($"\n… and {trash.Count - 10} more", $"\n… y {trash.Count - 10} más") : "");
+        var msg = L.T($"“{keep.RelPath}” will be kept.\n\n", $"Se conservará «{keep.RelPath}».\n\n") +
+                  L.T($"{(trash.Count == 1 ? "This file" : $"These {trash.Count} files")} will be sent to the Windows Recycle Bin:\n{list}", $"{(trash.Count == 1 ? "Este archivo se enviará" : $"Estos {trash.Count} archivos se enviarán")} a la papelera de reciclaje de Windows:\n{list}");
         if (!g.Exact)
-            msg += "\n\nSon imágenes parecidas, no idénticas: revisa que de verdad sean la misma.";
-        if (AppDialog.Show(Window.GetWindow(this), msg, "Resolver duplicados", MessageBoxButton.YesNo, MessageBoxImage.Warning,
-                "Enviar a la papelera", "Cancelar") != MessageBoxResult.Yes) return;
+            msg += L.T("\n\nThese images are similar, not identical: check that they really are the same one.", "\n\nSon imágenes parecidas, no idénticas: revisa que de verdad sean la misma.");
+        if (AppDialog.Show(Window.GetWindow(this), msg, L.T("Resolve duplicates", "Resolver duplicados"), MessageBoxButton.YesNo, MessageBoxImage.Warning,
+                L.T("Send to Recycle Bin", "Enviar a la papelera"), L.T("Cancel", "Cancelar")) != MessageBoxResult.Yes) return;
 
         TrashRequested?.Invoke(trash.Select(f => f.Entry).ToList());
         // Lo que no se pudo borrar sigue en la biblioteca: se reagrupa solo eso
@@ -308,8 +308,8 @@ public partial class DupsPanel : UserControl
     void ResetIgnored_Click(object sender, RoutedEventArgs e)
     {
         if (svc == null) return;
-        if (AppDialog.Show(Window.GetWindow(this), "¿Volver a mostrar todos los archivos que marcaste como «no son duplicados»?",
-                "Duplicados", MessageBoxButton.YesNo, MessageBoxImage.Question, "Restablecer", "Cancelar") != MessageBoxResult.Yes) return;
+        if (AppDialog.Show(Window.GetWindow(this), L.T("Show again all the files you marked as “not duplicates”?", "¿Volver a mostrar todos los archivos que marcaste como «no son duplicados»?"),
+                L.T("Duplicates", "Duplicados"), MessageBoxButton.YesNo, MessageBoxImage.Question, L.T("Reset", "Restablecer"), L.T("Cancel", "Cancelar")) != MessageBoxResult.Yes) return;
         svc.Data.DupIgnored.Clear();
         SaveIgnored();
         Rebuild(); // aquí sí cambia todo
@@ -327,7 +327,7 @@ public partial class DupsPanel : UserControl
         try { svc.Save(); }
         catch (Exception ex)
         {
-            AppDialog.Show(Window.GetWindow(this), $"No se pudieron guardar los cambios.\n\n{ex.Explain()}", "Archivum",
+            AppDialog.Show(Window.GetWindow(this), L.T($"The changes could not be saved.\n\n{ex.Explain()}", $"No se pudieron guardar los cambios.\n\n{ex.Explain()}"), "Archivum",
                 MessageBoxButton.OK, MessageBoxImage.Error);
         }
     }
@@ -354,7 +354,7 @@ public partial class DupsPanel : UserControl
         try { Process.Start(new ProcessStartInfo(path) { UseShellExecute = true }); }
         catch (Exception ex)
         {
-            AppDialog.Show(Window.GetWindow(this), $"No se pudo abrir el archivo.\n\n{ex.Explain()}", "Archivum",
+            AppDialog.Show(Window.GetWindow(this), L.T($"The file could not be opened.\n\n{ex.Explain()}", $"No se pudo abrir el archivo.\n\n{ex.Explain()}"), "Archivum",
                 MessageBoxButton.OK, MessageBoxImage.Error);
         }
     }
@@ -371,11 +371,11 @@ public partial class DupsPanel : UserControl
             Exact = g.Exact;
             Files = files;
             long size = files.Max(f => f.Entry.HashSize);
-            Title = g.Exact ? $"Copias exactas · {files.Count} archivos" : $"Posible duplicado · parecido {g.Similarity}%";
+            Title = g.Exact ? L.T($"Exact copies · {files.Count} files", $"Copias exactas · {files.Count} archivos") : L.T($"Possible duplicate · {g.Similarity}% similar", $"Posible duplicado · parecido {g.Similarity}%");
             Subtitle = g.Exact
-                ? $"Mismo contenido · {FileVM.FormatBytes(size)} cada uno"
-                : $"{files.Count} imágenes que se ven casi iguales (pueden tener distinto tamaño o calidad)";
-            ResolveText = files.Count == 2 ? "Enviar el otro a la papelera" : $"Enviar los otros {files.Count - 1} a la papelera";
+                ? L.T($"Same content · {FileVM.FormatBytes(size)} each", $"Mismo contenido · {FileVM.FormatBytes(size)} cada uno")
+                : L.T($"{files.Count} images that look almost the same (size or quality may differ)", $"{files.Count} imágenes que se ven casi iguales (pueden tener distinto tamaño o calidad)");
+            ResolveText = files.Count == 2 ? L.T("Send the other one to the Recycle Bin", "Enviar el otro a la papelera") : L.T($"Send the other {files.Count - 1} to the Recycle Bin", $"Enviar los otros {files.Count - 1} a la papelera");
             Glyph = g.Exact ? "" : "";
             GlyphBrush = g.Exact ? Brushes.IndianRed : (Brush)new SolidColorBrush(Color.FromRgb(0xB0, 0x8A, 0x5A));
         }
@@ -397,7 +397,7 @@ public partial class DupsPanel : UserControl
             Path = path;
             Name = System.IO.Path.GetFileName(e.FileName);
             RelPath = System.IO.Path.Combine(e.Year.ToString(), e.FileName);
-            Details = $"{FormatBytes(e.HashSize)} · agregado el {e.AddedAt:d}";
+            Details = L.T($"{FormatBytes(e.HashSize)} · added {L.Day(e.AddedAt)}", $"{FormatBytes(e.HashSize)} · agregado el {e.AddedAt:d}");
         }
         public FileEntry Entry { get; }
         public string Path { get; }
@@ -415,7 +415,7 @@ public partial class DupsPanel : UserControl
         public string RelPath { get; }
         public string Details { get; }
         public bool IsArchived => Entry.Archived;
-        public string StateText => Entry.Archived ? "Archivado" : "Activo";
+        public string StateText => Entry.Archived ? L.T("Archived", "Archivado") : L.T("Active", "Activo");
 
         bool keep;
         public bool Keep

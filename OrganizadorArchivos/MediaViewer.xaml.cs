@@ -94,7 +94,7 @@ public partial class MediaViewer : UserControl
                     }
                     ImageView.Source = img;
                 }
-                catch { MessageText.Text = "No se pudo mostrar esta imagen.\nPrueba abrirla con Windows."; }
+                catch { MessageText.Text = L.T("This image could not be shown.\nTry opening it with Windows.", "No se pudo mostrar esta imagen.\nPrueba abrirla con Windows."); }
                 break;
 
             case MediaKind.Video:
@@ -114,8 +114,8 @@ public partial class MediaViewer : UserControl
                 // El modelo se ve con «Ver en 3D».
                 ModelIcon.Text = FileRow.IconFor(path);
                 ModelIconBack.Background = FileRow.IconBrushFor(path);
-                ModelName.Text = BlendFile.IsBlend(path) ? "Modelo de Blender" : DocFile.KindName(path) ?? "Modelo 3D";
-                ModelHint.Text = BlendFile.FindBlender() != null ? "Usa «Ver en 3D» para ver el modelo." : "Ábrelo con «Abrir».";
+                ModelName.Text = BlendFile.IsBlend(path) ? L.T("Blender model", "Modelo de Blender") : DocFile.KindName(path) ?? L.T("3D model", "Modelo 3D");
+                ModelHint.Text = BlendFile.FindBlender() != null ? L.T("Use “View in 3D” to see the model.", "Usa «Ver en 3D» para ver el modelo.") : L.T("Open it with “Open”.", "Ábrelo con «Abrir».");
                 ModelPanel.Visibility = Visibility.Visible;
                 break;
 
@@ -125,7 +125,7 @@ public partial class MediaViewer : UserControl
                 int max = DecodeWidth;
                 var key = max > 0 ? PreviewCache.Key(path, max) : null;
                 if (PreviewCache.Get(key) is { } cached) { ImageView.Source = cached; break; }
-                MessageText.Text = "Cargando dibujo...";
+                MessageText.Text = L.T("Loading drawing...", "Cargando dibujo...");
                 var hold = DupFinder.Hold();
                 Task.Run(() => PaintFile.Load(path, max)).ContinueWith(t =>
                 {
@@ -133,13 +133,13 @@ public partial class MediaViewer : UserControl
                     if (t.IsCompletedSuccessfully) PreviewCache.Put(key, t.Result);
                     if (currentPath != path) return; // ya se eligió otro archivo
                     if (t.IsCompletedSuccessfully) { ImageView.Source = t.Result; MessageText.Text = ""; }
-                    else MessageText.Text = "No se pudo leer este dibujo.\nPrueba abrirlo con Windows.";
+                    else MessageText.Text = L.T("This drawing could not be read.\nTry opening it with Windows.", "No se pudo leer este dibujo.\nPrueba abrirlo con Windows.");
                 }, TaskScheduler.FromCurrentSynchronizationContext());
                 break;
             }
 
             case MediaKind.Pdf:
-                MessageText.Text = "Cargando PDF...";
+                MessageText.Text = L.T("Loading PDF...", "Cargando PDF...");
                 LoadPdf(path);
                 break;
 
@@ -150,7 +150,7 @@ public partial class MediaViewer : UserControl
                 int size = DecodeWidth > 0 ? DecodeWidth : 1024;
                 var key = PreviewCache.Key(path, size, "doc");
                 if (PreviewCache.Get(key) is { } cached) { ImageView.Source = cached; break; }
-                MessageText.Text = "Cargando vista previa...";
+                MessageText.Text = L.T("Loading preview...", "Cargando vista previa...");
                 var hold = DupFinder.Hold();
                 Task.Run(() =>
                 {
@@ -166,15 +166,15 @@ public partial class MediaViewer : UserControl
                     if (data is BitmapSource bmp) { ImageView.Source = bmp; MessageText.Text = ""; }
                     else if (data is List<DocFile.Paragraph> ps) { DocHost.Content = BuildTextPage(ps); MessageText.Text = ""; }
                     else if (data is List<string[]> rows) { DocHost.Content = BuildTable(rows); MessageText.Text = ""; }
-                    else MessageText.Text = $"{DocFile.KindName(path)}\n\nEste archivo no trae vista previa.\nÁbrelo con «Abrir».";
+                    else MessageText.Text = L.T($"{DocFile.KindName(path)}\n\nThis file has no preview.\nOpen it with “Open”.", $"{DocFile.KindName(path)}\n\nEste archivo no trae vista previa.\nÁbrelo con «Abrir».");
                 }, TaskScheduler.FromCurrentSynchronizationContext());
                 break;
             }
 
             default:
                 MessageText.Text = IsSubstance(path)
-                    ? "Proyecto de Substance 3D Painter.\n\nNo trae una vista previa del modelo.\nÁbrelo con «Abrir»."
-                    : "No hay vista previa para este tipo de archivo.";
+                    ? L.T("Substance 3D Painter project.\n\nIt has no preview of the model.\nOpen it with “Open”.", "Proyecto de Substance 3D Painter.\n\nNo trae una vista previa del modelo.\nÁbrelo con «Abrir».")
+                    : L.T("No preview for this file type.", "No hay vista previa para este tipo de archivo.");
                 break;
         }
     }
@@ -332,7 +332,7 @@ public partial class MediaViewer : UserControl
         catch
         {
             if (currentPath == path)
-                MessageText.Text = "No se pudo abrir este PDF.\n(Puede estar dañado o tener contraseña.)\nPrueba abrirlo con «Abrir».";
+                MessageText.Text = L.T("This PDF could not be opened.\n(It may be damaged or password-protected.)\nTry opening it with “Open”.", "No se pudo abrir este PDF.\n(Puede estar dañado o tener contraseña.)\nPrueba abrirlo con «Abrir».");
         }
     }
 
@@ -347,7 +347,7 @@ public partial class MediaViewer : UserControl
         if (img == null)
         {
             try { img = await DocFile.RenderPdfPageAsync(doc, page, width); }
-            catch { if (currentPath == path) MessageText.Text = "No se pudo mostrar esta página."; return; }
+            catch { if (currentPath == path) MessageText.Text = L.T("This page could not be shown.", "No se pudo mostrar esta página."); return; }
             PreviewCache.Put(key, img);
         }
         if (currentPath != path || pdf != doc) return;
@@ -355,7 +355,7 @@ public partial class MediaViewer : UserControl
         MessageText.Text = "";
         int count = (int)doc.PageCount;
         PdfControls.Visibility = count > 1 ? Visibility.Visible : Visibility.Collapsed;
-        PageText.Text = $"Página {pdfPage + 1} de {count}";
+        PageText.Text = L.T($"Page {pdfPage + 1} of {count}", $"Página {pdfPage + 1} de {count}");
         PrevPageButton.IsEnabled = pdfPage > 0;
         NextPageButton.IsEnabled = pdfPage < count - 1;
     }
@@ -429,8 +429,8 @@ public partial class MediaViewer : UserControl
         var ext = currentPath != null ? Path.GetExtension(currentPath) : "";
         bool audio = currentPath != null && GetKind(currentPath) == MediaKind.Audio;
         Release();
-        MessageText.Text = $"No se puede reproducir este {(audio ? "audio" : "video")} ({ext}).\n" +
-                           "Puede que Windows no tenga el códec para este formato.\nPrueba abrirlo con Windows.";
+        MessageText.Text = L.T($"This {(audio ? "audio" : "video")} file cannot be played ({ext}).\n", $"No se puede reproducir este {(audio ? "audio" : "video")} ({ext}).\n") +
+                           L.T("Windows may not have the codec for this format.\nTry opening it with Windows.", "Puede que Windows no tenga el códec para este formato.\nPrueba abrirlo con Windows.");
     }
 
     void VideoView_MouseLeftButtonUp(object sender, MouseButtonEventArgs e) => TogglePlay();
@@ -459,8 +459,8 @@ public partial class MediaViewer : UserControl
         updatingVolume = false;
         // Altavoz con una, dos o tres ondas según el nivel; tachado si está en silencio
         MuteButton.Content = muted ? "\uE74F" : volume < 34 ? "\uE993" : volume < 67 ? "\uE994" : "\uE995";
-        MuteButton.ToolTip = muted ? "Activar el sonido" : "Silenciar";
-        VolumeSlider.ToolTip = muted ? "Silenciado" : $"Volumen: {volume:0} %";
+        MuteButton.ToolTip = muted ? L.T("Unmute", "Activar el sonido") : L.T("Mute", "Silenciar");
+        VolumeSlider.ToolTip = muted ? L.T("Muted", "Silenciado") : L.T($"Volume: {volume:0}%", $"Volumen: {volume:0} %");
     }
 
     void VolumeSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)

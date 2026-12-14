@@ -24,7 +24,7 @@ public partial class FileDetailsWindow : Window
 
     public FileDetailsWindow(LibraryService svc, IList<string> fileNames, int? year,
         IEnumerable<string> preselectedTagIds, string title, string okText, int? fileCount = null,
-        string countUnit = "archivos", string? tagsHint = null, bool confirmed = false, bool onlyFolders = false)
+        string? countUnit = null, string? tagsHint = null, bool confirmed = false, bool onlyFolders = false)
     {
         InitializeComponent();
         this.svc = svc;
@@ -32,7 +32,7 @@ public partial class FileDetailsWindow : Window
         this.onlyFolders = onlyFolders;
 
         Title = title;
-        int count = fileCount ?? fileNames.Count;
+        int count = fileCount ?? fileNames.Count; countUnit ??= L.T("files", "archivos");
         HeaderText.Text = count == 1 ? title : $"{title} ({count} {countUnit})";
         if (tagsHint != null)
         {
@@ -49,7 +49,7 @@ public partial class FileDetailsWindow : Window
 
         var pre = preselectedTagIds.ToHashSet();
         choices = new ObservableCollection<TagChoice>(svc.Data.Tags
-            .OrderBy(t => t.Name, StringComparer.CurrentCultureIgnoreCase)
+            .OrderBy(t => t.Label, StringComparer.CurrentCultureIgnoreCase)
             .Select(t => new TagChoice(t, pre.Contains(t.Id))));
         TagsList.ItemsSource = choices;
         foreach (var c in choices) c.PropertyChanged += Choice_Changed;
@@ -94,7 +94,7 @@ public partial class FileDetailsWindow : Window
         var name = NewTagBox.Text.Trim();
         if (name.Length == 0) return;
 
-        var existing = choices.FirstOrDefault(c => c.FileTag.Name.Equals(name, StringComparison.CurrentCultureIgnoreCase));
+        var existing = choices.FirstOrDefault(c => c.FileTag.IsNamed(name));
         if (existing != null)
         {
             if (existing.IsEnabled) existing.IsChecked = true;
@@ -103,7 +103,7 @@ public partial class FileDetailsWindow : Window
         {
             if (TagNames.Validate(name, svc.Data.Tags) is string problem)
             {
-                AppDialog.Show(this, problem, "Nueva etiqueta", MessageBoxButton.OK, MessageBoxImage.Information);
+                AppDialog.Show(this, problem, L.T("New tag", "Nueva etiqueta"), MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
             }
             var tag = new FileTag { Name = name, Color = ColorUtil.NextColor(svc.Data.Tags.Count) };
@@ -131,7 +131,7 @@ public partial class FileDetailsWindow : Window
     {
         if (YearCombo.SelectedItem is not int y)
         {
-            AppDialog.Show(this, "Elige un año.", Title, MessageBoxButton.OK, MessageBoxImage.Information);
+            AppDialog.Show(this, L.T("Choose a year.", "Elige un año."), Title, MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }
         if (NewTagBox.Text.Trim().Length > 0) AddTag(); // etiqueta escrita pero sin pulsar "Crear"

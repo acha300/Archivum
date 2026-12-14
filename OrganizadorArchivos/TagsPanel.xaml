@@ -38,16 +38,16 @@
         <!-- Título -->
         <DockPanel>
             <Button x:Name="BackToFiles" DockPanel.Dock="Right" Style="{StaticResource GhostButton}" Margin="0" Padding="10,6"
-                    Click="Back_Click" ToolTip="Volver a la lista de archivos">
+                    Click="Back_Click" ToolTip="{local:T 'Back to the file list', 'Volver a la lista de archivos'}">
                 <StackPanel Orientation="Horizontal">
                     <TextBlock Text="&#xE72B;" Style="{StaticResource Icon}"/>
-                    <TextBlock Text="Volver a los archivos" VerticalAlignment="Center"/>
+                    <TextBlock Text="{local:T 'Back to files', 'Volver a los archivos'}" VerticalAlignment="Center"/>
                 </StackPanel>
             </Button>
             <StackPanel VerticalAlignment="Center">
-                <TextBlock Text="Etiquetas" FontSize="18" FontWeight="SemiBold"/>
+                <TextBlock Text="{local:T 'Tags', 'Etiquetas'}" FontSize="18" FontWeight="SemiBold"/>
                 <TextBlock Foreground="{DynamicResource Muted}" FontSize="12" Margin="0,2,0,0"
-                           x:Name="HintText" Text="Arrastra y lanza las burbujas. Clic para editarla, doble clic para ver sus archivos."/>
+                           x:Name="HintText" Text="{local:T 'Drag and throw the bubbles. Click to edit a tag, double-click to see its files.', 'Arrastra y lanza las burbujas. Clic para editarla, doble clic para ver sus archivos.'}"/>
             </StackPanel>
         </DockPanel>
 
@@ -65,14 +65,14 @@
                                VerticalAlignment="Center"/>
                     <Button x:Name="CleanButton" DockPanel.Dock="Right" Style="{StaticResource GhostButton}" Margin="0,0,10,0"
                             Padding="8,2" FontSize="11" Foreground="{DynamicResource Accent}" Visibility="Collapsed"
-                            Click="CleanUnused_Click" ToolTip="Eliminar las etiquetas que ningún archivo usa"/>
-                    <TextBlock Text="ETIQUETAS EXISTENTES" Style="{StaticResource SectionTitle}" Margin="0"/>
+                            Click="CleanUnused_Click" ToolTip="{local:T 'Delete the tags that no file uses', 'Eliminar las etiquetas que ningún archivo usa'}"/>
+                    <TextBlock Text="{local:T 'EXISTING TAGS', 'ETIQUETAS EXISTENTES'}" Style="{StaticResource SectionTitle}" Margin="0"/>
                 </DockPanel>
                 <ItemsControl x:Name="TagList" ItemsPanel="{StaticResource WrapPanelTemplate}">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
                             <Button Click="TagItem_Click" Tag="{Binding Tag}" Margin="0,0,6,6" Cursor="Hand"
-                                    ToolTip="Clic para editar">
+                                    ToolTip="{local:T 'Click to edit', 'Clic para editar'}">
                                 <Button.Template>
                                     <ControlTemplate TargetType="Button">
                                         <Border x:Name="Bd" CornerRadius="14" Padding="10,5,12,5" BorderThickness="1"
@@ -80,7 +80,7 @@
                                             <StackPanel Orientation="Horizontal">
                                                 <Ellipse Width="10" Height="10" Fill="{Binding Tag.Brush}" VerticalAlignment="Center"
                                                          Margin="0,0,7,0"/>
-                                                <TextBlock Text="{Binding Tag.Name}" VerticalAlignment="Center"/>
+                                                <TextBlock Text="{Binding Tag.Label}" VerticalAlignment="Center"/>
                                                 <TextBlock Text="{Binding Count}" Foreground="{DynamicResource Muted}" FontSize="11"
                                                            VerticalAlignment="Center" Margin="7,0,0,0"/>
                                             </StackPanel>
@@ -104,7 +104,7 @@
                 <!-- Nueva etiqueta -->
                 <Grid Margin="0,2,0,0" MaxWidth="420" HorizontalAlignment="Left" Width="420">
                     <TextBox x:Name="NewTagBox" Padding="8,6" MaxLength="30" KeyDown="NewTagBox_KeyDown" TextChanged="NewTagBox_TextChanged"/>
-                    <TextBlock x:Name="NewTagHint" Text="+ Nueva etiqueta (escribe y pulsa Enter)" Margin="11,0,0,0"
+                    <TextBlock x:Name="NewTagHint" Text="{local:T '+ New tag (type and press Enter)', '+ Nueva etiqueta (escribe y pulsa Enter)'}" Margin="11,0,0,0"
                                VerticalAlignment="Center" Foreground="{DynamicResource Muted}" IsHitTestVisible="False"/>
                 </Grid>
 
@@ -114,7 +114,7 @@
                     <StackPanel>
                         <DockPanel Margin="0,0,0,8">
                             <Button DockPanel.Dock="Right" Style="{StaticResource GhostButton}" Content="&#xE8BB;" FontFamily="Segoe MDL2 Assets"
-                                    FontSize="10" Padding="7,5" Margin="0" Click="CloseEditor_Click" ToolTip="Cerrar"/>
+                                    FontSize="10" Padding="7,5" Margin="0" Click="CloseEditor_Click" ToolTip="{local:T 'Close', 'Cerrar'}"/>
                             <Ellipse x:Name="ColorPreview" Width="14" Height="14" VerticalAlignment="Center" Margin="0,0,8,0"/>
                             <TextBlock x:Name="EditorTitle" FontWeight="SemiBold" VerticalAlignment="Center"/>
                         </DockPanel>
@@ -137,24 +137,24 @@
                         </ItemsControl>
                         <TextBlock x:Name="BaseNote" Visibility="Collapsed" Foreground="{DynamicResource Muted}" FontSize="12"
                                    TextWrapping="Wrap" Margin="0,6,0,0"
-                                   Text="Etiqueta base: no se puede renombrar, fusionar ni eliminar. Solo puedes cambiar su color."/>
+                                   Text="{local:T 'Built-in tag: it cannot be renamed, merged or deleted. You can only change its color.', 'Etiqueta base: no se puede renombrar, fusionar ni eliminar. Solo puedes cambiar su color.'}"/>
                         <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
-                            <Button Content="Guardar cambios" Style="{StaticResource PrimaryButton}" Margin="0,0,6,0" Click="Save_Click"/>
-                            <Button Content="Ver sus archivos" Margin="0,0,6,0" Click="ShowFiles_Click"/>
-                            <Button x:Name="DeleteButton" Content="Eliminar" Style="{StaticResource DangerButton}" Margin="0" Click="Delete_Click"/>
+                            <Button Content="{local:T 'Save changes', 'Guardar cambios'}" Style="{StaticResource PrimaryButton}" Margin="0,0,6,0" Click="Save_Click"/>
+                            <Button Content="{local:T 'See its files', 'Ver sus archivos'}" Margin="0,0,6,0" Click="ShowFiles_Click"/>
+                            <Button x:Name="DeleteButton" Content="{local:T 'Delete', 'Eliminar'}" Style="{StaticResource DangerButton}" Margin="0" Click="Delete_Click"/>
                         </StackPanel>
                         <!-- Fusionar: lo que tiene esta etiqueta pasa a otra y esta se elimina -->
                         <StackPanel x:Name="MergeRow" Orientation="Horizontal" Margin="0,12,0,0">
-                            <TextBlock Text="Fusionar con" VerticalAlignment="Center" Margin="0,0,8,0" Foreground="{DynamicResource Muted}"/>
+                            <TextBlock Text="{local:T 'Merge into', 'Fusionar con'}" VerticalAlignment="Center" Margin="0,0,8,0" Foreground="{DynamicResource Muted}"/>
                             <ComboBox x:Name="MergeTarget" Width="200" DisplayMemberPath="Name" VerticalAlignment="Center"/>
-                            <Button Content="Fusionar" Margin="6,0,0,0" Click="Merge_Click"
-                                    ToolTip="Los archivos con esta etiqueta pasan a la otra y esta se elimina"/>
+                            <Button Content="{local:T 'Merge', 'Fusionar'}" Margin="6,0,0,0" Click="Merge_Click"
+                                    ToolTip="{local:T 'Files with this tag move to the other one and this one is deleted', 'Los archivos con esta etiqueta pasan a la otra y esta se elimina'}"/>
                         </StackPanel>
                     </StackPanel>
                 </Border>
 
                 <!-- Configuración de las etiquetas -->
-                <TextBlock Text="CONFIGURACIÓN" Style="{StaticResource SectionTitle}" Margin="0,20,0,8"/>
+                <TextBlock Text="{local:T 'SETTINGS', 'CONFIGURACIÓN'}" Style="{StaticResource SectionTitle}" Margin="0,20,0,8"/>
                 <Border x:Name="SettingsArea" Background="{DynamicResource Card}" BorderBrush="{DynamicResource Line}"
                         BorderThickness="1" CornerRadius="8" Padding="14,12">
                     <DockPanel>
@@ -166,7 +166,7 @@
                                     <StackPanel Orientation="Horizontal">
                                         <TextBlock Text="&#xEA3A;" FontFamily="Segoe MDL2 Assets" FontSize="13" Margin="0,0,7,0"
                                                    VerticalAlignment="Center"/>
-                                        <TextBlock Text="Burbujas" VerticalAlignment="Center"/>
+                                        <TextBlock Text="{local:T 'Bubbles', 'Burbujas'}" VerticalAlignment="Center"/>
                                     </StackPanel>
                                 </RadioButton>
                                 <RadioButton x:Name="ViewPie" Style="{StaticResource Segment}" GroupName="TagsView" Margin="3,0,0,0"
@@ -174,15 +174,15 @@
                                     <StackPanel Orientation="Horizontal">
                                         <TextBlock Text="&#xEB05;" FontFamily="Segoe MDL2 Assets" FontSize="13" Margin="0,0,7,0"
                                                    VerticalAlignment="Center"/>
-                                        <TextBlock Text="Pastel" VerticalAlignment="Center"/>
+                                        <TextBlock Text="{local:T 'Pie', 'Pastel'}" VerticalAlignment="Center"/>
                                     </StackPanel>
                                 </RadioButton>
                             </StackPanel>
                         </Border>
                         <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
-                            <TextBlock Text="Vista de las etiquetas" FontWeight="SemiBold"/>
+                            <TextBlock Text="{local:T 'Tag view', 'Vista de las etiquetas'}" FontWeight="SemiBold"/>
                             <TextBlock Foreground="{DynamicResource Muted}" FontSize="12" TextWrapping="Wrap" Margin="0,2,0,0"
-                                       Text="Burbujas que se mueven o un diagrama de pastel con cuántos elementos tiene cada una."/>
+                                       Text="{local:T 'Moving bubbles or a pie chart with how many items each tag has.', 'Burbujas que se mueven o un diagrama de pastel con cuántos elementos tiene cada una.'}"/>
                         </StackPanel>
                     </DockPanel>
                 </Border>

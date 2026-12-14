@@ -1,7 +1,8 @@
 ﻿<Window x:Class="OrganizadorArchivos.MoveRootWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Mover la carpeta principal" Width="600" SizeToContent="Height" WindowStartupLocation="CenterOwner"
+        xmlns:local="clr-namespace:OrganizadorArchivos"
+        Title="{local:T 'Move the main folder', 'Mover la carpeta principal'}" Width="600" SizeToContent="Height" WindowStartupLocation="CenterOwner"
         WindowStyle="None" AllowsTransparency="True" Background="Transparent" ResizeMode="NoResize"
         ShowInTaskbar="False" FontFamily="Segoe UI" FontSize="13" Foreground="{DynamicResource Text}"
         Closing="Window_Closing">
@@ -58,7 +59,7 @@
             <!-- Barra de título -->
             <DockPanel Background="Transparent" MouseLeftButtonDown="TitleBar_MouseLeftButtonDown">
                 <Button x:Name="CloseX" DockPanel.Dock="Right" Width="40" Height="34" Margin="0" Padding="0" Background="Transparent"
-                        BorderThickness="0" Cursor="Hand" Focusable="False" Click="CloseX_Click" ToolTip="Cerrar">
+                        BorderThickness="0" Cursor="Hand" Focusable="False" Click="CloseX_Click" ToolTip="{local:T 'Close', 'Cerrar'}">
                     <Button.Template>
                         <ControlTemplate TargetType="Button">
                             <Border x:Name="Bd" Background="Transparent" CornerRadius="0,10,0,0">
@@ -73,45 +74,45 @@
                         </ControlTemplate>
                     </Button.Template>
                 </Button>
-                <TextBlock x:Name="TitleText" Text="Mover o copiar la carpeta principal" Margin="18,10,0,0" FontSize="12"
+                <TextBlock x:Name="TitleText" Text="{local:T 'Move or copy the main folder', 'Mover o copiar la carpeta principal'}" Margin="18,10,0,0" FontSize="12"
                            FontWeight="SemiBold" Foreground="{DynamicResource Muted}" VerticalAlignment="Center"/>
             </DockPanel>
 
             <Grid Grid.Row="1" Margin="20,8,20,4">
                 <!-- 1) Elegir destino -->
                 <StackPanel x:Name="SetupPanel">
-                    <TextBlock Text="ORIGEN" Style="{StaticResource SectionTitle}"/>
+                    <TextBlock Text="{local:T 'SOURCE', 'ORIGEN'}" Style="{StaticResource SectionTitle}"/>
                     <TextBlock x:Name="SourceText" TextWrapping="Wrap" Margin="0,0,0,12"/>
-                    <TextBlock Text="DESTINO" Style="{StaticResource SectionTitle}"/>
+                    <TextBlock Text="{local:T 'DESTINATION', 'DESTINO'}" Style="{StaticResource SectionTitle}"/>
                     <DockPanel Margin="0,0,0,4">
-                        <Button x:Name="PickButton" DockPanel.Dock="Right" Content="Elegir…" Margin="8,0,0,0" Click="Pick_Click"/>
+                        <Button x:Name="PickButton" DockPanel.Dock="Right" Content="{local:T 'Choose…', 'Elegir…'}" Margin="8,0,0,0" Click="Pick_Click"/>
                         <TextBox x:Name="DestBox" IsReadOnly="True" Padding="8,6" VerticalContentAlignment="Center"/>
                     </DockPanel>
                     <TextBlock x:Name="DestHint" Foreground="{DynamicResource Muted}" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,12"
-                               Text="Elige la carpeta (por ejemplo en otro disco). Si está vacía puedes usarla tal cual; si no, dentro se creará la carpeta «Archivum»."/>
+                               Text="{local:T 'Choose the folder (for example, on another disk). If it is empty you can use it as it is; otherwise, a folder named “Archivum” will be created inside it.', 'Elige la carpeta (por ejemplo en otro disco). Si está vacía puedes usarla tal cual; si no, dentro se creará la carpeta «Archivum».'}"/>
                     <RadioButton x:Name="ModeMove" Style="{StaticResource Option}" GroupName="Mode" IsChecked="True" Checked="Mode_Checked">
                         <StackPanel>
-                            <TextBlock Text="Mover (recomendado)" FontWeight="SemiBold"/>
+                            <TextBlock Text="{local:T 'Move (recommended)', 'Mover (recomendado)'}" FontWeight="SemiBold"/>
                             <TextBlock Foreground="{DynamicResource Muted}" FontSize="12" TextWrapping="Wrap"
-                                       Text="Copia todo, verifica cada archivo y, solo cuando todo esté bien, te pregunta si borrar el origen."/>
+                                       Text="{local:T 'Copies everything, verifies each file and, only when everything is fine, asks whether to delete the source.', 'Copia todo, verifica cada archivo y, solo cuando todo esté bien, te pregunta si borrar el origen.'}"/>
                         </StackPanel>
                     </RadioButton>
                     <RadioButton x:Name="ModeCopy" Style="{StaticResource Option}" GroupName="Mode" Checked="Mode_Checked">
                         <StackPanel>
-                            <TextBlock Text="Copiar (avanzado)" FontWeight="SemiBold"/>
+                            <TextBlock Text="{local:T 'Copy (advanced)', 'Copiar (avanzado)'}" FontWeight="SemiBold"/>
                             <TextBlock Foreground="{DynamicResource Muted}" FontSize="12" TextWrapping="Wrap"
-                                       Text="Igual, pero el origen nunca se borra: quedan dos copias y la app pasa a usar la nueva."/>
+                                       Text="{local:T 'The same, but the source is never deleted: two copies remain and the app switches to the new one.', 'Igual, pero el origen nunca se borra: quedan dos copias y la app pasa a usar la nueva.'}"/>
                         </StackPanel>
                     </RadioButton>
                     <Border x:Name="CheckArea" Background="{DynamicResource SidebarBg}" CornerRadius="8" Padding="12,10" Margin="0,8,0,0">
                         <TextBlock x:Name="CheckText" TextWrapping="Wrap" LineHeight="19" Foreground="{DynamicResource Muted}"
-                                   Text="Elige un destino para revisar el espacio y contar los archivos."/>
+                                   Text="{local:T 'Choose a destination to check the space and count the files.', 'Elige un destino para revisar el espacio y contar los archivos.'}"/>
                     </Border>
                 </StackPanel>
 
                 <!-- 2) Copiando -->
                 <StackPanel x:Name="ProgressPanel" Visibility="Collapsed">
-                    <TextBlock x:Name="ProgressTitle" Text="Moviendo la carpeta principal…" FontSize="16" FontWeight="SemiBold"/>
+                    <TextBlock x:Name="ProgressTitle" Text="{local:T 'Moving the main folder…', 'Moviendo la carpeta principal…'}" FontSize="16" FontWeight="SemiBold"/>
                     <TextBlock x:Name="ProgressRoute" Foreground="{DynamicResource Muted}" FontSize="12" TextWrapping="Wrap" Margin="0,3,0,12"/>
                     <ProgressBar x:Name="Bar" Style="{StaticResource SlimBar}" Height="8" Maximum="1000"/>
                     <Grid Margin="0,10,0,0">
@@ -121,22 +122,22 @@
                             <ColumnDefinition/>
                         </Grid.ColumnDefinitions>
                         <StackPanel>
-                            <TextBlock Text="Archivos" Foreground="{DynamicResource Muted}" FontSize="11"/>
+                            <TextBlock Text="{local:T 'Files', 'Archivos'}" Foreground="{DynamicResource Muted}" FontSize="11"/>
                             <TextBlock x:Name="FilesText" FontWeight="SemiBold"/>
                         </StackPanel>
                         <StackPanel Grid.Column="1">
-                            <TextBlock Text="Copiado y verificado" Foreground="{DynamicResource Muted}" FontSize="11"/>
+                            <TextBlock Text="{local:T 'Copied and verified', 'Copiado y verificado'}" Foreground="{DynamicResource Muted}" FontSize="11"/>
                             <TextBlock x:Name="BytesText" FontWeight="SemiBold"/>
                         </StackPanel>
                         <StackPanel Grid.Column="2">
-                            <TextBlock Text="Tiempo restante" Foreground="{DynamicResource Muted}" FontSize="11"/>
-                            <TextBlock x:Name="EtaText" FontWeight="SemiBold" Text="calculando…"/>
+                            <TextBlock Text="{local:T 'Time remaining', 'Tiempo restante'}" Foreground="{DynamicResource Muted}" FontSize="11"/>
+                            <TextBlock x:Name="EtaText" FontWeight="SemiBold" Text="{local:T 'calculating…', 'calculando…'}"/>
                         </StackPanel>
                     </Grid>
                     <TextBlock x:Name="CurrentText" Foreground="{DynamicResource Muted}" FontSize="12" Margin="0,10,0,0"
                                TextTrimming="CharacterEllipsis"/>
                     <TextBlock Foreground="{DynamicResource Muted}" FontSize="12" TextWrapping="Wrap" Margin="0,10,0,0"
-                               Text="Cada archivo se compara con el original (tamaño y SHA-256) antes de darlo por bueno. Si cancelas, lo copiado se conserva y puedes retomar después, aunque cierres la app."/>
+                               Text="{local:T 'Each file is compared with the original (size and SHA-256) before it is accepted. If you cancel, what was copied is kept and you can resume later, even if you close the app.', 'Cada archivo se compara con el original (tamaño y SHA-256) antes de darlo por bueno. Si cancelas, lo copiado se conserva y puedes retomar después, aunque cierres la app.'}"/>
                 </StackPanel>
 
                 <!-- 3) Pausado / errores / terminado -->

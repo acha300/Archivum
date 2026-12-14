@@ -41,7 +41,7 @@
                           IsChecked="{Binding IsChecked, Mode=TwoWay}"
                           IsEnabled="{Binding IsEnabled}"
                           Tag="{Binding FileTag.Brush}"
-                          Content="{Binding FileTag.Name}"
+                          Content="{Binding FileTag.Label}"
                           ToolTip="{Binding Tip}"
                           Click="QuickTag_Click"/>
         </DataTemplate>
@@ -57,18 +57,18 @@
         <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1">
         <DockPanel>
         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top">
-            <Button Style="{StaticResource CaptionButton}" Content="&#xE921;" Click="Minimize_Click" ToolTip="Minimizar"/>
-            <Button x:Name="MaxButton" Style="{StaticResource CaptionButton}" Content="&#xE922;" Click="Maximize_Click" ToolTip="Maximizar"/>
-            <Button Style="{StaticResource CloseCaptionButton}" Content="&#xE8BB;" Click="CloseWindow_Click" ToolTip="Cerrar"/>
+            <Button Style="{StaticResource CaptionButton}" Content="&#xE921;" Click="Minimize_Click" ToolTip="{local:T 'Minimize', 'Minimizar'}"/>
+            <Button x:Name="MaxButton" Style="{StaticResource CaptionButton}" Content="&#xE922;" Click="Maximize_Click" ToolTip="{local:T 'Maximize', 'Maximizar'}"/>
+            <Button Style="{StaticResource CloseCaptionButton}" Content="&#xE8BB;" Click="CloseWindow_Click" ToolTip="{local:T 'Close', 'Cerrar'}"/>
         </StackPanel>
         <Border x:Name="HeaderBar" Padding="18,10,10,10">
             <DockPanel>
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center"
                             WindowChrome.IsHitTestVisibleInChrome="True">
-                    <Button x:Name="NewButton" Click="NewItems_Click" ToolTip="Lo que todavía no tiene etiquetas o no se ha confirmado">
+                    <Button x:Name="NewButton" Click="NewItems_Click" ToolTip="{local:T 'Items without tags or not confirmed yet', 'Lo que todavía no tiene etiquetas o no se ha confirmado'}">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Text="&#xE7B8;" Style="{StaticResource Icon}"/>
-                            <TextBlock Text="Nuevos" VerticalAlignment="Center"/>
+                            <TextBlock Text="{local:T 'New', 'Nuevos'}" VerticalAlignment="Center"/>
                             <Border x:Name="NewBadge" Background="{DynamicResource Accent}" CornerRadius="9" MinWidth="18" Height="18"
                                     Padding="5,0" Margin="8,0,0,0" Visibility="Collapsed">
                                 <TextBlock x:Name="NewBadgeText" Foreground="White" FontSize="11" FontWeight="SemiBold"
@@ -76,23 +76,23 @@
                             </Border>
                         </StackPanel>
                     </Button>
-                    <Button x:Name="TagsButton" Click="ManageTags_Click" ToolTip="Ver y administrar las etiquetas">
+                    <Button x:Name="TagsButton" Click="ManageTags_Click" ToolTip="{local:T 'View and manage tags', 'Ver y administrar las etiquetas'}">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Text="&#xE8EC;" Style="{StaticResource Icon}"/>
-                            <TextBlock Text="Etiquetas" VerticalAlignment="Center"/>
+                            <TextBlock Text="{local:T 'Tags', 'Etiquetas'}" VerticalAlignment="Center"/>
                         </StackPanel>
                     </Button>
                     <Border Width="1" Margin="10,6" Background="{DynamicResource Line}"/>
-                    <Button Click="UploadFolder_Click" ToolTip="Subir una carpeta entera con todo lo que tiene">
+                    <Button Click="UploadFolder_Click" ToolTip="{local:T 'Add a whole folder with everything in it', 'Subir una carpeta entera con todo lo que tiene'}">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Text="&#xE8F4;" Style="{StaticResource Icon}"/>
-                            <TextBlock Text="Subir carpeta" VerticalAlignment="Center"/>
+                            <TextBlock Text="{local:T 'Add folder', 'Subir carpeta'}" VerticalAlignment="Center"/>
                         </StackPanel>
                     </Button>
-                    <Button Style="{StaticResource PrimaryButton}" Click="Upload_Click" ToolTip="Subir uno o varios archivos">
+                    <Button Style="{StaticResource PrimaryButton}" Click="Upload_Click" ToolTip="{local:T 'Add one or more files', 'Subir uno o varios archivos'}">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Text="&#xE898;" Style="{StaticResource Icon}"/>
-                            <TextBlock Text="Subir archivos" VerticalAlignment="Center"/>
+                            <TextBlock Text="{local:T 'Add files', 'Subir archivos'}" VerticalAlignment="Center"/>
                         </StackPanel>
                     </Button>
                 </StackPanel>
@@ -130,27 +130,31 @@
                     <!-- Ajustes (abajo a la izquierda) -->
                     <Border DockPanel.Dock="Bottom" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="10,8">
                         <Button x:Name="SettingsButton" Style="{StaticResource GhostButton}" HorizontalAlignment="Stretch"
-                                HorizontalContentAlignment="Left" Margin="0" Padding="10,7" Click="Settings_Click" ToolTip="Ajustes">
+                                HorizontalContentAlignment="Left" Margin="0" Padding="10,7" Click="Settings_Click" ToolTip="{local:T 'Settings', 'Ajustes'}">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Text="&#xE713;" Style="{StaticResource Icon}" Margin="0,0,10,0"/>
-                                <TextBlock Text="Ajustes" VerticalAlignment="Center"/>
+                                <TextBlock Text="{local:T 'Settings', 'Ajustes'}" VerticalAlignment="Center"/>
                             </StackPanel>
                             <Button.ContextMenu>
                                 <ContextMenu x:Name="SettingsMenu" Placement="Top">
-                                    <MenuItem x:Name="DarkModeItem" Header="Modo oscuro" IsCheckable="True" Click="DarkMode_Click"><MenuItem.Icon><TextBlock Style="{StaticResource MenuGlyph}" Text="&#xE708;"/></MenuItem.Icon></MenuItem>
-                                    <MenuItem x:Name="SuggestItem" Header="Etiquetas sugeridas por tipo de archivo" IsCheckable="True"
+                                    <MenuItem x:Name="DarkModeItem" Header="{local:T 'Dark mode', 'Modo oscuro'}" IsCheckable="True" Click="DarkMode_Click"><MenuItem.Icon><TextBlock Style="{StaticResource MenuGlyph}" Text="&#xE708;"/></MenuItem.Icon></MenuItem>
+                                    <MenuItem x:Name="SuggestItem" Header="{local:T 'Suggest tags by file type', 'Etiquetas sugeridas por tipo de archivo'}" IsCheckable="True"
                                               Click="SuggestItem_Click"
-                                              ToolTip="En la vista previa, propone un par de etiquetas según la extensión (solo se ponen con un clic)"><MenuItem.Icon><TextBlock Style="{StaticResource MenuGlyph}" Text="&#xE8EC;"/></MenuItem.Icon></MenuItem>
+                                              ToolTip="{local:T 'In the preview, suggests a couple of tags based on the extension (applied only when you click them)', 'En la vista previa, propone un par de etiquetas según la extensión (solo se ponen con un clic)'}"><MenuItem.Icon><TextBlock Style="{StaticResource MenuGlyph}" Text="&#xE8EC;"/></MenuItem.Icon></MenuItem>
+                                    <MenuItem x:Name="LanguageItem" Header="{local:T 'Language', 'Idioma'}"><MenuItem.Icon><TextBlock Style="{StaticResource MenuGlyph}" Text="&#xE774;"/></MenuItem.Icon>
+                                        <MenuItem x:Name="EnglishItem" Header="English" Click="English_Click"/>
+                                        <MenuItem x:Name="SpanishItem" Header="Español" Click="Spanish_Click"/>
+                                    </MenuItem>
                                     <Separator/>
-                                    <MenuItem Header="Cambiar carpeta principal..." Click="ChangeFolder_Click"><MenuItem.Icon><TextBlock Style="{StaticResource MenuGlyph}" Text="&#xE8B7;"/></MenuItem.Icon></MenuItem>
-                                    <MenuItem Header="Mover o copiar la carpeta principal..." Click="MoveRoot_Click"><MenuItem.Icon><TextBlock Style="{StaticResource MenuGlyph}" Text="&#xE8DE;"/></MenuItem.Icon></MenuItem>
+                                    <MenuItem Header="{local:T 'Change main folder...', 'Cambiar carpeta principal...'}" Click="ChangeFolder_Click"><MenuItem.Icon><TextBlock Style="{StaticResource MenuGlyph}" Text="&#xE8B7;"/></MenuItem.Icon></MenuItem>
+                                    <MenuItem Header="{local:T 'Move or copy the main folder...', 'Mover o copiar la carpeta principal...'}" Click="MoveRoot_Click"><MenuItem.Icon><TextBlock Style="{StaticResource MenuGlyph}" Text="&#xE8DE;"/></MenuItem.Icon></MenuItem>
                                 </ContextMenu>
                             </Button.ContextMenu>
                         </Button>
                     </Border>
                     <ScrollViewer VerticalScrollBarVisibility="Auto">
                         <StackPanel Margin="14,16,14,14">
-                            <TextBlock Text="AÑO" Style="{StaticResource SectionTitle}"/>
+                            <TextBlock Text="{local:T 'YEAR', 'AÑO'}" Style="{StaticResource SectionTitle}"/>
                             <ListBox x:Name="YearList" DisplayMemberPath="Label" Background="Transparent" BorderThickness="0"
                                      SelectionChanged="Filter_Changed">
                                 <ListBox.ItemContainerStyle>
@@ -165,14 +169,14 @@
                                     Foreground="{DynamicResource Muted}" Click="AddYear_Click">
                                 <StackPanel Orientation="Horizontal">
                                     <TextBlock Text="&#xE710;" Style="{StaticResource Icon}" FontSize="11"/>
-                                    <TextBlock Text="Agregar año" VerticalAlignment="Center"/>
+                                    <TextBlock Text="{local:T 'Add year', 'Agregar año'}" VerticalAlignment="Center"/>
                                 </StackPanel>
                             </Button>
 
                             <!-- Vista de favoritos (etiqueta base «Favorito») -->
                             <Button x:Name="FavoritesButton" Style="{StaticResource GhostButton}" HorizontalAlignment="Stretch"
                                     HorizontalContentAlignment="Stretch" Margin="0,16,0,0" Padding="10,7"
-                                    Click="Favorites_Click" ToolTip="Ver solo los archivos favoritos">
+                                    Click="Favorites_Click" ToolTip="{local:T 'Show only favorite files', 'Ver solo los archivos favoritos'}">
                                 <DockPanel>
                                     <Border DockPanel.Dock="Right" CornerRadius="9" MinWidth="22" Height="18" Padding="6,0"
                                             Background="{DynamicResource Hover}" VerticalAlignment="Center">
@@ -181,14 +185,14 @@
                                     </Border>
                                     <TextBlock Text="&#xE735;" FontFamily="Segoe MDL2 Assets" FontSize="13" Foreground="#C8A44D"
                                                Margin="0,0,10,0" VerticalAlignment="Center"/>
-                                    <TextBlock Text="Favoritos" VerticalAlignment="Center"/>
+                                    <TextBlock Text="{local:T 'Favorites', 'Favoritos'}" VerticalAlignment="Center"/>
                                 </DockPanel>
                             </Button>
 
                             <!-- Panel de duplicados -->
                             <Button x:Name="DupsButton" Style="{StaticResource GhostButton}" HorizontalAlignment="Stretch"
                                     HorizontalContentAlignment="Stretch" Margin="0,2,0,0" Padding="10,7"
-                                    Click="Dups_Click" ToolTip="Buscar archivos repetidos e imágenes parecidas">
+                                    Click="Dups_Click" ToolTip="{local:T 'Find repeated files and similar images', 'Buscar archivos repetidos e imágenes parecidas'}">
                                 <DockPanel>
                                     <Border x:Name="DupsBadge" DockPanel.Dock="Right" CornerRadius="9" MinWidth="22" Height="18" Padding="6,0"
                                             Background="{DynamicResource Hover}" VerticalAlignment="Center" Visibility="Collapsed">
@@ -197,15 +201,15 @@
                                     </Border>
                                     <TextBlock Text="&#xE8C8;" FontFamily="Segoe MDL2 Assets" FontSize="13" Foreground="{DynamicResource Muted}"
                                                Margin="0,0,10,0" VerticalAlignment="Center"/>
-                                    <TextBlock Text="Duplicados" VerticalAlignment="Center"/>
+                                    <TextBlock Text="{local:T 'Duplicates', 'Duplicados'}" VerticalAlignment="Center"/>
                                 </DockPanel>
                             </Button>
 
                             <DockPanel Margin="0,22,0,8">
                                 <Button DockPanel.Dock="Right" Style="{StaticResource GhostButton}" Padding="6,2" Margin="0"
-                                        FontSize="11" Foreground="{DynamicResource Accent}" Content="Limpiar"
-                                        Click="ClearFilters_Click" ToolTip="Quitar los filtros y la búsqueda"/>
-                                <TextBlock Text="ETIQUETAS" Style="{StaticResource SectionTitle}" Margin="0" VerticalAlignment="Center"/>
+                                        FontSize="11" Foreground="{DynamicResource Accent}" Content="{local:T 'Clear', 'Limpiar'}"
+                                        Click="ClearFilters_Click" ToolTip="{local:T 'Clear the filters and the search', 'Quitar los filtros y la búsqueda'}"/>
+                                <TextBlock Text="{local:T 'TAGS', 'ETIQUETAS'}" Style="{StaticResource SectionTitle}" Margin="0" VerticalAlignment="Center"/>
                             </DockPanel>
                             <ItemsControl x:Name="TagFilterList" ItemsPanel="{StaticResource WrapPanelTemplate}"
                                           AllowDrop="True" DragOver="TagDrop_DragOver" DragLeave="TagDrop_DragLeave" Drop="TagDrop_Drop">
@@ -214,21 +218,21 @@
                                         <ToggleButton Style="{StaticResource ChipToggle}"
                                                       IsChecked="{Binding IsChecked, Mode=TwoWay}"
                                                       Tag="{Binding FileTag.Brush}"
-                                                      Content="{Binding FileTag.Name}"
+                                                      Content="{Binding FileTag.Label}"
                                                       Click="TagFilter_Click"/>
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
-                            <TextBlock x:Name="NoTagsText" Text="Aún no hay etiquetas. Créalas con el botón «Etiquetas» o al subir un archivo."
+                            <TextBlock x:Name="NoTagsText" Text="{local:T 'No tags yet. Create them with the “Tags” button or when adding a file.', 'Aún no hay etiquetas. Créalas con el botón «Etiquetas» o al subir un archivo.'}"
                                        TextWrapping="Wrap" Foreground="{DynamicResource Muted}" FontSize="12"/>
-                            <TextBlock Text="Marca etiquetas para ver solo lo que las tiene todas."
+                            <TextBlock Text="{local:T 'Check tags to see only what has all of them.', 'Marca etiquetas para ver solo lo que las tiene todas.'}"
                                        TextWrapping="Wrap" Foreground="{DynamicResource Muted}" FontSize="11" Margin="0,4,0,0"/>
-                            <CheckBox x:Name="IncludeArchivedBox" Content="Incluir archivados" Margin="0,12,0,0"
+                            <CheckBox x:Name="IncludeArchivedBox" Content="{local:T 'Include archived', 'Incluir archivados'}" Margin="0,12,0,0"
                                       Foreground="{DynamicResource Text}" Click="IncludeArchived_Click" Cursor="Hand"
-                                      ToolTip="Mostrar también los archivos archivados (archivar solo oculta dentro de la app; no protege nada)"/>
+                                      ToolTip="{local:T 'Also show archived files (archiving only hides them inside the app; it does not protect anything)', 'Mostrar también los archivos archivados (archivar solo oculta dentro de la app; no protege nada)'}"/>
 
                             <!-- Disco donde está la carpeta, al estilo de "Este equipo" de Windows -->
-                            <TextBlock Text="DISCO" Style="{StaticResource SectionTitle}" Margin="0,24,0,8"/>
+                            <TextBlock Text="{local:T 'DISK', 'DISCO'}" Style="{StaticResource SectionTitle}" Margin="0,24,0,8"/>
                             <Border x:Name="DrivePanel" Background="{DynamicResource Card}" BorderBrush="{DynamicResource Line}" BorderThickness="1"
                                     CornerRadius="8" Padding="12,10" Visibility="Collapsed">
                                 <StackPanel>
@@ -267,14 +271,14 @@
                     <TextBox x:Name="SearchBox" Padding="34,8,10,8" TextChanged="Search_TextChanged"/>
                     <TextBlock Text="&#xE721;" FontFamily="Segoe MDL2 Assets" FontSize="13" Margin="12,0,0,0"
                                VerticalAlignment="Center" Foreground="{DynamicResource Muted}" IsHitTestVisible="False"/>
-                    <TextBlock x:Name="SearchHint" Text="Buscar por nombre, etiqueta o nota..." Margin="37,0,0,0"
+                    <TextBlock x:Name="SearchHint" Text="{local:T 'Search by name, tag or note...', 'Buscar por nombre, etiqueta o nota...'}" Margin="37,0,0,0"
                                VerticalAlignment="Center" Foreground="{DynamicResource Muted}" IsHitTestVisible="False"/>
                 </Grid>
 
                 <!-- Ruta actual (como la barra de direcciones del Explorador) -->
                 <DockPanel Grid.Row="1" Margin="0,12,0,0">
                     <Button x:Name="BackButton" DockPanel.Dock="Left" Style="{StaticResource GhostButton}" Content="&#xE72B;"
-                            FontFamily="Segoe MDL2 Assets" Padding="8,6" Margin="0,0,6,0" ToolTip="Subir un nivel (Retroceso)" Click="Back_Click"/>
+                            FontFamily="Segoe MDL2 Assets" Padding="8,6" Margin="0,0,6,0" ToolTip="{local:T 'Up one level (Backspace)', 'Subir un nivel (Retroceso)'}" Click="Back_Click"/>
                     <ItemsControl x:Name="Breadcrumb" VerticalAlignment="Center">
                         <ItemsControl.ItemsPanel>
                             <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
@@ -305,16 +309,16 @@
                                   PreviewMouseLeftButtonUp="FileList_PreviewMouseLeftButtonUp">
                             <ListView.ContextMenu>
                                 <ContextMenu Opened="ListMenu_Opened">
-                                    <MenuItem Header="Abrir / Ver" Click="ViewLarge_Click" FontWeight="SemiBold"><MenuItem.Icon><TextBlock Style="{StaticResource MenuGlyph}" Text="&#xE8A7;"/></MenuItem.Icon></MenuItem>
-                                    <MenuItem Header="Cambiar nombre..." InputGestureText="F2" Click="Rename_Click"><MenuItem.Icon><TextBlock Style="{StaticResource MenuGlyph}" Text="&#xE8AC;"/></MenuItem.Icon></MenuItem>
-                                    <MenuItem x:Name="TagsMenu" Header="Etiquetar"><MenuItem.Icon><TextBlock Style="{StaticResource MenuGlyph}" Text="&#xE8EC;"/></MenuItem.Icon></MenuItem>
+                                    <MenuItem Header="{local:T 'Open / View', 'Abrir / Ver'}" Click="ViewLarge_Click" FontWeight="SemiBold"><MenuItem.Icon><TextBlock Style="{StaticResource MenuGlyph}" Text="&#xE8A7;"/></MenuItem.Icon></MenuItem>
+                                    <MenuItem Header="{local:T 'Rename...', 'Cambiar nombre...'}" InputGestureText="F2" Click="Rename_Click"><MenuItem.Icon><TextBlock Style="{StaticResource MenuGlyph}" Text="&#xE8AC;"/></MenuItem.Icon></MenuItem>
+                                    <MenuItem x:Name="TagsMenu" Header="{local:T 'Tag', 'Etiquetar'}"><MenuItem.Icon><TextBlock Style="{StaticResource MenuGlyph}" Text="&#xE8EC;"/></MenuItem.Icon></MenuItem>
                                     <Separator/>
-                                    <MenuItem Header="Abrir con Windows" Click="Open_Click"><MenuItem.Icon><TextBlock Style="{StaticResource MenuGlyph}" Text="&#xE8E5;"/></MenuItem.Icon></MenuItem>
-                                    <MenuItem Header="Mostrar en la carpeta" Click="ShowInFolder_Click"><MenuItem.Icon><TextBlock Style="{StaticResource MenuGlyph}" Text="&#xED25;"/></MenuItem.Icon></MenuItem>
-                                    <MenuItem Header="Editar año y etiquetas..." Click="Edit_Click"><MenuItem.Icon><TextBlock Style="{StaticResource MenuGlyph}" Text="&#xE70F;"/></MenuItem.Icon></MenuItem>
+                                    <MenuItem Header="{local:T 'Open with Windows', 'Abrir con Windows'}" Click="Open_Click"><MenuItem.Icon><TextBlock Style="{StaticResource MenuGlyph}" Text="&#xE8E5;"/></MenuItem.Icon></MenuItem>
+                                    <MenuItem Header="{local:T 'Show in folder', 'Mostrar en la carpeta'}" Click="ShowInFolder_Click"><MenuItem.Icon><TextBlock Style="{StaticResource MenuGlyph}" Text="&#xED25;"/></MenuItem.Icon></MenuItem>
+                                    <MenuItem Header="{local:T 'Edit year and tags...', 'Editar año y etiquetas...'}" Click="Edit_Click"><MenuItem.Icon><TextBlock Style="{StaticResource MenuGlyph}" Text="&#xE70F;"/></MenuItem.Icon></MenuItem>
                                     <Separator/>
-                                    <MenuItem x:Name="ArchiveMenuItem" Header="Archivar" Click="Archive_Click"><MenuItem.Icon><TextBlock Style="{StaticResource MenuGlyph}" Text="&#xE7B8;"/></MenuItem.Icon></MenuItem>
-                                    <MenuItem Header="Enviar a la papelera" Click="Delete_Click" Foreground="{DynamicResource Danger}"><MenuItem.Icon><TextBlock Style="{StaticResource MenuGlyph}" Text="&#xE74D;" Foreground="{DynamicResource Danger}"/></MenuItem.Icon></MenuItem>
+                                    <MenuItem x:Name="ArchiveMenuItem" Header="{local:T 'Archive', 'Archivar'}" Click="Archive_Click"><MenuItem.Icon><TextBlock Style="{StaticResource MenuGlyph}" Text="&#xE7B8;"/></MenuItem.Icon></MenuItem>
+                                    <MenuItem Header="{local:T 'Send to Recycle Bin', 'Enviar a la papelera'}" Click="Delete_Click" Foreground="{DynamicResource Danger}"><MenuItem.Icon><TextBlock Style="{StaticResource MenuGlyph}" Text="&#xE74D;" Foreground="{DynamicResource Danger}"/></MenuItem.Icon></MenuItem>
                                 </ContextMenu>
                             </ListView.ContextMenu>
                             <ListView.ItemContainerStyle>
@@ -332,7 +336,7 @@
                             </ListView.ItemContainerStyle>
                             <ListView.View>
                                 <GridView>
-                                    <GridViewColumn x:Name="ColName" Header="Nombre" Width="220">
+                                    <GridViewColumn x:Name="ColName" Header="{local:T 'Name', 'Nombre'}" Width="220">
                                         <GridViewColumn.CellTemplate>
                                             <DataTemplate>
                                                 <DockPanel>
@@ -340,7 +344,7 @@
                                                                Foreground="{Binding IconBrush}" VerticalAlignment="Center" Margin="2,0,10,0"/>
                                                     <TextBlock DockPanel.Dock="Right" Text="&#xE7B8;" FontFamily="Segoe MDL2 Assets" FontSize="12"
                                                                Foreground="{DynamicResource Muted}" Margin="6,0,0,0" VerticalAlignment="Center"
-                                                               Visibility="{Binding ArchivedVisibility}" ToolTip="Archivado"/>
+                                                               Visibility="{Binding ArchivedVisibility}" ToolTip="{local:T 'Archived', 'Archivado'}"/>
                                                     <TextBlock DockPanel.Dock="Right" Text="&#xE70B;" FontFamily="Segoe MDL2 Assets" FontSize="12"
                                                                Foreground="{DynamicResource Muted}" Margin="6,0,4,0" VerticalAlignment="Center"
                                                                Visibility="{Binding NoteVisibility}" ToolTip="{Binding Note}"/>
@@ -349,21 +353,21 @@
                                             </DataTemplate>
                                         </GridViewColumn.CellTemplate>
                                     </GridViewColumn>
-                                    <GridViewColumn x:Name="ColFolder" Header="Carpeta" Width="100">
+                                    <GridViewColumn x:Name="ColFolder" Header="{local:T 'Folder', 'Carpeta'}" Width="100">
                                         <GridViewColumn.CellTemplate>
                                             <DataTemplate>
                                                 <TextBlock Text="{Binding Folder}" Foreground="{DynamicResource Muted}" TextTrimming="CharacterEllipsis"/>
                                             </DataTemplate>
                                         </GridViewColumn.CellTemplate>
                                     </GridViewColumn>
-                                    <GridViewColumn x:Name="ColYear" Header="Año" Width="50">
+                                    <GridViewColumn x:Name="ColYear" Header="{local:T 'Year', 'Año'}" Width="50">
                                         <GridViewColumn.CellTemplate>
                                             <DataTemplate>
                                                 <TextBlock Text="{Binding Year}" Foreground="{DynamicResource Muted}"/>
                                             </DataTemplate>
                                         </GridViewColumn.CellTemplate>
                                     </GridViewColumn>
-                                    <GridViewColumn x:Name="ColTags" Header="Etiquetas" Width="150">
+                                    <GridViewColumn x:Name="ColTags" Header="{local:T 'Tags', 'Etiquetas'}" Width="150">
                                         <GridViewColumn.CellTemplate>
                                             <DataTemplate>
                                                 <!-- Con nombre si caben en una línea; si no, círculos de colores -->
@@ -371,14 +375,14 @@
                                             </DataTemplate>
                                         </GridViewColumn.CellTemplate>
                                     </GridViewColumn>
-                                    <GridViewColumn x:Name="ColDate" Header="Agregado" Width="120">
+                                    <GridViewColumn x:Name="ColDate" Header="{local:T 'Added', 'Agregado'}" Width="136">
                                         <GridViewColumn.CellTemplate>
                                             <DataTemplate>
                                                 <TextBlock Text="{Binding DateText}" Foreground="{DynamicResource Muted}"/>
                                             </DataTemplate>
                                         </GridViewColumn.CellTemplate>
                                     </GridViewColumn>
-                                    <GridViewColumn x:Name="ColSize" Header="Tamaño" Width="76">
+                                    <GridViewColumn x:Name="ColSize" Header="{local:T 'Size', 'Tamaño'}" Width="76">
                                         <GridViewColumn.CellTemplate>
                                             <DataTemplate>
                                                 <TextBlock Text="{Binding SizeText}" Foreground="{DynamicResource Muted}"/>
@@ -396,7 +400,7 @@
                                        Foreground="{DynamicResource Line}" Margin="0,0,0,12"/>
                             <TextBlock x:Name="EmptyText" TextAlignment="Center" HorizontalAlignment="Center" TextWrapping="Wrap" MaxWidth="380"
                                        Foreground="{DynamicResource Muted}"
-                                       Text="No hay archivos aquí.&#10;Arrastra archivos o carpetas a esta ventana, o usa los botones «Subir»."/>
+                                       Text="{local:T 'No files here.&#10;Drag files or folders into this window, or use the “Add” buttons.', 'No hay archivos aquí.&#10;Arrastra archivos o carpetas a esta ventana, o usa los botones «Subir».'}"/>
                         </StackPanel>
                     </Grid>
                 </Border>
@@ -405,7 +409,7 @@
             <!-- ===== Vista previa ===== -->
             <Border Grid.Column="2" BorderBrush="{DynamicResource Line}" BorderThickness="1,0,0,0" Padding="16,16">
                 <DockPanel>
-                    <TextBlock DockPanel.Dock="Top" Text="VISTA PREVIA" Style="{StaticResource SectionTitle}"/>
+                    <TextBlock DockPanel.Dock="Top" Text="{local:T 'PREVIEW', 'VISTA PREVIA'}" Style="{StaticResource SectionTitle}"/>
                     <StackPanel x:Name="PreviewInfo" DockPanel.Dock="Bottom" Margin="0,14,0,0" Visibility="Collapsed">
                         <TextBlock x:Name="PreviewName" FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap"/>
                         <TextBlock x:Name="PreviewDetails" Foreground="{DynamicResource Muted}" FontSize="12" Margin="0,3,0,0"/>
@@ -413,19 +417,19 @@
                         <!-- Etiquetas con un clic: marcar = poner, desmarcar = quitar -->
                         <Border Height="1" Background="{DynamicResource Line}" Margin="0,12,0,10"/>
                         <TextBlock x:Name="QuickTagsTitle" Margin="0,0,0,8" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource Muted}"
-                                   Text="ETIQUETAS · clic para poner o quitar"/>
+                                   Text="{local:T 'TAGS · click to apply or remove', 'ETIQUETAS · clic para poner o quitar'}"/>
                         <ItemsControl x:Name="QuickTags" ItemsPanel="{StaticResource WrapPanelTemplate}"
                                       AllowDrop="True" DragOver="TagDrop_DragOver" DragLeave="TagDrop_DragLeave" Drop="TagDrop_Drop"
                                       ItemTemplate="{StaticResource QuickChipTemplate}"/>
                         <Grid Margin="0,2,0,0">
                             <TextBox x:Name="QuickNewTag" Padding="8,6" MaxLength="30" KeyDown="QuickNewTag_KeyDown"
                                      TextChanged="QuickNewTag_TextChanged"/>
-                            <TextBlock x:Name="QuickNewTagHint" Text="+ Nueva etiqueta (escribe y pulsa Enter)" Margin="11,0,0,0"
+                            <TextBlock x:Name="QuickNewTagHint" Text="{local:T '+ New tag (type and press Enter)', '+ Nueva etiqueta (escribe y pulsa Enter)'}" Margin="11,0,0,0"
                                        VerticalAlignment="Center" Foreground="{DynamicResource Muted}" IsHitTestVisible="False"/>
                         </Grid>
                         <!-- Sugeridas según el tipo de archivo (solo se ponen con un clic; alto fijo para que nada se mueva) -->
                         <StackPanel x:Name="SuggestPanel" Margin="0,10,0,0" Visibility="Collapsed">
-                            <TextBlock Text="SUGERIDAS · clic para ponerla" FontSize="11" FontWeight="Bold"
+                            <TextBlock Text="{local:T 'SUGGESTED · click to apply', 'SUGERIDAS · clic para ponerla'}" FontSize="11" FontWeight="Bold"
                                        Foreground="{DynamicResource Muted}" Margin="0,0,0,6"/>
                             <Grid Height="28" ClipToBounds="True">
                                 <ItemsControl x:Name="SuggestTags">
@@ -440,7 +444,7 @@
                                         </DataTemplate>
                                     </ItemsControl.ItemTemplate>
                                 </ItemsControl>
-                                <TextBlock x:Name="SuggestDone" Text="✓ Ya tiene las etiquetas sugeridas" FontSize="12"
+                                <TextBlock x:Name="SuggestDone" Text="{local:T '✓ Already has the suggested tags', '✓ Ya tiene las etiquetas sugeridas'}" FontSize="12"
                                            Foreground="{DynamicResource Muted}" VerticalAlignment="Center" Visibility="Collapsed"/>
                             </Grid>
                         </StackPanel>
@@ -448,20 +452,20 @@
                         <StackPanel x:Name="NotePanel" Margin="0,12,0,0" Visibility="Collapsed">
                             <DockPanel Margin="0,0,0,6">
                                 <TextBlock x:Name="NoteCount" DockPanel.Dock="Right" FontSize="11" Foreground="{DynamicResource Muted}"/>
-                                <TextBlock Text="NOTA" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource Muted}"/>
+                                <TextBlock Text="{local:T 'NOTE', 'NOTA'}" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource Muted}"/>
                             </DockPanel>
                             <Grid>
                                 <TextBox x:Name="NoteBox" Padding="8,6" MaxLength="300" TextWrapping="Wrap" AcceptsReturn="False"
                                          MaxHeight="92" VerticalScrollBarVisibility="Auto"
                                          TextChanged="NoteBox_TextChanged" LostKeyboardFocus="NoteBox_LostFocus" KeyDown="NoteBox_KeyDown"
-                                         ToolTip="Se guarda al pulsar Enter o al salir del cuadro. Esc deshace."/>
-                                <TextBlock x:Name="NoteHint" Text="Escribe una nota corta sobre este archivo..." Margin="11,6,0,0"
+                                         ToolTip="{local:T 'Saved when you press Enter or leave the box. Esc undoes it.', 'Se guarda al pulsar Enter o al salir del cuadro. Esc deshace.'}"/>
+                                <TextBlock x:Name="NoteHint" Text="{local:T 'Write a short note about this file...', 'Escribe una nota corta sobre este archivo...'}" Margin="11,6,0,0"
                                            VerticalAlignment="Top" Foreground="{DynamicResource Muted}" IsHitTestVisible="False"/>
                             </Grid>
                         </StackPanel>
                         <!-- Confirmar: saca de «Nuevos» lo seleccionado (solo sale si está en «Nuevos») -->
                         <StackPanel x:Name="ConfirmPanel" Margin="0,10,0,0" Visibility="Collapsed">
-                            <Button x:Name="ConfirmButton" Content="✓  Confirmar" Style="{StaticResource PrimaryButton}"
+                            <Button x:Name="ConfirmButton" Content="{local:T '✓  Confirm', '✓  Confirmar'}" Style="{StaticResource PrimaryButton}"
                                     HorizontalAlignment="Stretch" Padding="10,8" Margin="0" FontWeight="SemiBold"
                                     Background="#16A34A" BorderBrush="#16A34A"
                                     Click="Confirm_Click" ToolTip="Ctrl+Enter"/>
@@ -471,31 +475,31 @@
 
                         <!-- Acciones -->
                         <Border Height="1" Background="{DynamicResource Line}" Margin="0,12,0,10"/>
-                        <Button x:Name="ViewLargeButton" Content="Ver en grande" Style="{StaticResource PrimaryButton}"
+                        <Button x:Name="ViewLargeButton" Content="{local:T 'View larger', 'Ver en grande'}" Style="{StaticResource PrimaryButton}"
                                 HorizontalAlignment="Stretch" Padding="10,8" Margin="0,0,0,6" Click="ViewLarge_Click"/>
                         <UniformGrid Columns="4">
-                            <Button Margin="0,0,3,0" Padding="4,7" Click="Open_Click" ToolTip="Abrir con el programa de Windows">
+                            <Button Margin="0,0,3,0" Padding="4,7" Click="Open_Click" ToolTip="{local:T 'Open with the Windows program', 'Abrir con el programa de Windows'}">
                                 <StackPanel>
                                     <TextBlock Text="&#xE8E5;" FontFamily="Segoe MDL2 Assets" FontSize="15" HorizontalAlignment="Center"/>
-                                    <TextBlock Text="Abrir" FontSize="12" HorizontalAlignment="Center" Margin="0,3,0,0"/>
+                                    <TextBlock Text="{local:T 'Open', 'Abrir'}" FontSize="12" HorizontalAlignment="Center" Margin="0,3,0,0"/>
                                 </StackPanel>
                             </Button>
-                            <Button x:Name="RenameButton" Margin="3,0" Padding="4,7" Click="Rename_Click" ToolTip="Cambiar nombre (F2)">
+                            <Button x:Name="RenameButton" Margin="3,0" Padding="4,7" Click="Rename_Click" ToolTip="{local:T 'Rename (F2)', 'Cambiar nombre (F2)'}">
                                 <StackPanel>
                                     <TextBlock Text="&#xE8AC;" FontFamily="Segoe MDL2 Assets" FontSize="15" HorizontalAlignment="Center"/>
-                                    <TextBlock Text="Renombrar" FontSize="12" HorizontalAlignment="Center" Margin="0,3,0,0"/>
+                                    <TextBlock Text="{local:T 'Rename', 'Renombrar'}" FontSize="12" HorizontalAlignment="Center" Margin="0,3,0,0"/>
                                 </StackPanel>
                             </Button>
-                            <Button Margin="3,0" Padding="4,7" Click="Edit_Click" ToolTip="Cambiar año y etiquetas">
+                            <Button Margin="3,0" Padding="4,7" Click="Edit_Click" ToolTip="{local:T 'Change year and tags', 'Cambiar año y etiquetas'}">
                                 <StackPanel>
                                     <TextBlock Text="&#xE787;" FontFamily="Segoe MDL2 Assets" FontSize="15" HorizontalAlignment="Center"/>
-                                    <TextBlock Text="Editar" FontSize="12" HorizontalAlignment="Center" Margin="0,3,0,0"/>
+                                    <TextBlock Text="{local:T 'Edit', 'Editar'}" FontSize="12" HorizontalAlignment="Center" Margin="0,3,0,0"/>
                                 </StackPanel>
                             </Button>
                             <Button x:Name="ArchiveButton" Margin="3,0,0,0" Padding="4,7" Click="Archive_Click">
                                 <StackPanel>
                                     <TextBlock Text="&#xE7B8;" FontFamily="Segoe MDL2 Assets" FontSize="15" HorizontalAlignment="Center"/>
-                                    <TextBlock x:Name="ArchiveButtonText" Text="Archivar" FontSize="12" HorizontalAlignment="Center" Margin="0,3,0,0"/>
+                                    <TextBlock x:Name="ArchiveButtonText" Text="{local:T 'Archive', 'Archivar'}" FontSize="12" HorizontalAlignment="Center" Margin="0,3,0,0"/>
                                 </StackPanel>
                             </Button>
                         </UniformGrid>
@@ -508,7 +512,7 @@
                                 <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Margin="16">
                                     <TextBlock Text="&#xEB9F;" FontFamily="Segoe MDL2 Assets" FontSize="36" HorizontalAlignment="Center"
                                                Foreground="{DynamicResource Line}" Margin="0,0,0,10"/>
-                                    <TextBlock x:Name="PreviewPlaceholderText" Text="Selecciona un archivo para verlo aquí."
+                                    <TextBlock x:Name="PreviewPlaceholderText" Text="{local:T 'Select a file to see it here.', 'Selecciona un archivo para verlo aquí.'}"
                                                Foreground="{DynamicResource Muted}" TextWrapping="Wrap" TextAlignment="Center"/>
                                 </StackPanel>
                             </Border>

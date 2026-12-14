@@ -61,24 +61,24 @@ public partial class AppDialog : Window
         switch (buttons)
         {
             case MessageBoxButton.OK:
-                dlg.AddButton(yesText ?? "Aceptar", MessageBoxResult.OK, primary: true, danger: false);
+                dlg.AddButton(yesText ?? L.T("OK", "Aceptar"), MessageBoxResult.OK, primary: true, danger: false);
                 dlg.cancelResult = MessageBoxResult.OK;
                 break;
             case MessageBoxButton.OKCancel:
-                dlg.AddButton(noText ?? "Cancelar", MessageBoxResult.Cancel, false, false);
-                dlg.AddButton(yesText ?? "Aceptar", MessageBoxResult.OK, true, danger);
+                dlg.AddButton(noText ?? L.T("Cancel", "Cancelar"), MessageBoxResult.Cancel, false, false);
+                dlg.AddButton(yesText ?? L.T("OK", "Aceptar"), MessageBoxResult.OK, true, danger);
                 dlg.cancelResult = MessageBoxResult.Cancel;
                 break;
             case MessageBoxButton.YesNo:
                 dlg.AddButton(noText ?? "No", MessageBoxResult.No, false, false);
-                dlg.AddButton(yesText ?? "Sí", MessageBoxResult.Yes, true, danger);
+                dlg.AddButton(yesText ?? L.T("Yes", "Sí"), MessageBoxResult.Yes, true, danger);
                 dlg.cancelResult = MessageBoxResult.No;
                 break;
             case MessageBoxButton.YesNoCancel:
                 dlg.Width = 500; // caben los tres botones
-                dlg.AddButton("Cancelar", MessageBoxResult.Cancel, false, false);
+                dlg.AddButton(L.T("Cancel", "Cancelar"), MessageBoxResult.Cancel, false, false);
                 dlg.AddButton(noText ?? "No", MessageBoxResult.No, false, false);
-                dlg.AddButton(yesText ?? "Sí", MessageBoxResult.Yes, true, danger);
+                dlg.AddButton(yesText ?? L.T("Yes", "Sí"), MessageBoxResult.Yes, true, danger);
                 dlg.cancelResult = MessageBoxResult.Cancel;
                 break;
         }

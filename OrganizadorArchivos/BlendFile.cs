@@ -565,7 +565,7 @@ else:
     /// <summary>Exporta la malla con Blender (o la toma del caché si el archivo no cambió).</summary>
     public static async Task<MeshModel> LoadMeshAsync(string blendPath, CancellationToken ct)
     {
-        var blender = FindBlender() ?? throw new InvalidOperationException("No se encontró Blender instalado.");
+        var blender = FindBlender() ?? throw new InvalidOperationException(L.T("Blender is not installed.", "No se encontró Blender instalado."));
         var info = new FileInfo(blendPath);
         var key = Convert.ToHexString(SHA1.HashData(Encoding.UTF8.GetBytes(
             $"v4|{info.FullName.ToLowerInvariant()}|{info.Length}|{info.LastWriteTimeUtc.Ticks}")));
@@ -606,14 +606,14 @@ else:
             {
                 try { p.Kill(true); } catch { }
                 if (ct.IsCancellationRequested) throw;
-                throw new TimeoutException("Blender tardó demasiado en abrir el archivo.");
+                throw new TimeoutException(L.T("Blender took too long to open the file.", "Blender tardó demasiado en abrir el archivo."));
             }
 
             if (!File.Exists(tmp))
             {
                 var log = (await stderr + "\n" + await stdout).Trim();
                 var last = string.Join("\n", log.Split('\n').TakeLast(6));
-                throw new IOException("Blender no pudo leer el archivo.\n\n" + last);
+                throw new IOException(L.T("Blender could not read the file.\n\n", "Blender no pudo leer el archivo.\n\n") + last);
             }
             File.Move(tmp, cached, overwrite: true);
         }

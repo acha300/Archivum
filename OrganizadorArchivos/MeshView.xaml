@@ -1,6 +1,7 @@
 <UserControl x:Class="OrganizadorArchivos.MeshView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:OrganizadorArchivos">
     <!-- Fondo con color para que el mouse funcione en todo el área -->
     <Border x:Name="Surface" Background="#2B3038" ClipToBounds="True" Cursor="SizeAll"
             MouseDown="Surface_MouseDown" MouseMove="Surface_MouseMove" MouseUp="Surface_MouseUp"
@@ -27,7 +28,7 @@
                        Margin="8" Foreground="#FBBF24" FontSize="11" TextWrapping="Wrap" IsHitTestVisible="False"/>
             <StackPanel x:Name="LoadingPanel" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="12">
                 <ProgressBar x:Name="LoadingBar" IsIndeterminate="True" Width="180" Height="5"/>
-                <TextBlock x:Name="LoadingText" Text="Abriendo con Blender..." Foreground="#D1D5DB"
+                <TextBlock x:Name="LoadingText" Text="{local:T 'Opening with Blender...', 'Abriendo con Blender...'}" Foreground="#D1D5DB"
                            Margin="0,10,0,0" TextAlignment="Center" TextWrapping="Wrap" MaxWidth="600"/>
             </StackPanel>
         </Grid>

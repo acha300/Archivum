@@ -18,7 +18,7 @@ public partial class RenameWindow : Window
         this.oldName = oldName;
         this.isFolder = isFolder;
         this.validate = validate;
-        HeaderText.Text = isFolder ? $"Cambiar nombre de la carpeta «{oldName}»" : $"Cambiar nombre de «{oldName}»";
+        HeaderText.Text = isFolder ? L.T($"Rename the folder “{oldName}”", $"Cambiar nombre de la carpeta «{oldName}»") : L.T($"Rename “{oldName}”", $"Cambiar nombre de «{oldName}»");
         NameBox.Text = oldName;
         Loaded += (_, _) =>
         {

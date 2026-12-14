@@ -14,8 +14,8 @@ public partial class Blend3DWindow : Window
         InitializeComponent();
         this.path = path;
         TitleText.Text = Path.GetFileName(path);
-        Title = $"{Path.GetFileName(path)} - Visor 3D";
-        if (!BlendFile.IsBlend(path)) OpenButton.Content = "Abrir con Windows"; // glb, fbx...: su programa
+        Title = L.T($"{Path.GetFileName(path)} - 3D viewer", $"{Path.GetFileName(path)} - Visor 3D");
+        if (!BlendFile.IsBlend(path)) OpenButton.Content = L.T("Open with Windows", "Abrir con Windows"); // glb, fbx...: su programa
 
         Mesh.Loaded3D += (_, _) =>
         {
@@ -35,7 +35,7 @@ public partial class Blend3DWindow : Window
         if (!ok)
         {
             WireToggle.IsChecked = false;
-            AppDialog.Show(this, "El modelo tiene demasiadas aristas para dibujarlas.", "Visor 3D",
+            AppDialog.Show(this, L.T("The model has too many edges to draw.", "El modelo tiene demasiadas aristas para dibujarlas."), L.T("3D viewer", "Visor 3D"),
                 MessageBoxButton.OK, MessageBoxImage.Information);
         }
     }
@@ -47,7 +47,7 @@ public partial class Blend3DWindow : Window
         try { Process.Start(new ProcessStartInfo(path) { UseShellExecute = true }); }
         catch (Exception ex)
         {
-            AppDialog.Show(this, "No se pudo abrir el archivo.\n\n" + ex.Explain(), "Visor 3D",
+            AppDialog.Show(this, L.T("The file could not be opened.\n\n", "No se pudo abrir el archivo.\n\n") + ex.Explain(), L.T("3D viewer", "Visor 3D"),
                 MessageBoxButton.OK, MessageBoxImage.Error);
         }
     }

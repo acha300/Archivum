@@ -55,8 +55,8 @@ public partial class MoveRootWindow : Window
         SetupPanel.Visibility = Visibility.Visible;
         ProgressPanel.Visibility = Visibility.Collapsed;
         ResultPanel.Visibility = Visibility.Collapsed;
-        Buttons(("Cancelar", ButtonKind.Normal, () => Close()),
-                (Move ? "Empezar a mover" : "Empezar a copiar", ButtonKind.Primary, StartCopy));
+        Buttons((L.T("Cancel", "Cancelar"), ButtonKind.Normal, () => Close()),
+                (Move ? L.T("Start moving", "Empezar a mover") : L.T("Start copying", "Empezar a copiar"), ButtonKind.Primary, StartCopy));
         UpdateStartButton();
     }
 
@@ -69,13 +69,13 @@ public partial class MoveRootWindow : Window
 
     void Pick_Click(object sender, RoutedEventArgs e)
     {
-        var dlg = new OpenFolderDialog { Title = "Elige dónde poner la carpeta principal" };
+        var dlg = new OpenFolderDialog { Title = L.T("Choose where to put the main folder", "Elige dónde poner la carpeta principal") };
         if (dlg.ShowDialog(this) != true) return;
         var dest = RootMover.DestRootFor(dlg.FolderName);
         if (RootMover.CanUseAsDest(dlg.FolderName))
         {
-            var answer = AppDialog.Show(this, $"{dlg.FolderName}\n\n¿Los archivos van directamente en esta carpeta, o en una carpeta «{LibraryService.ProjectFolderName}» dentro de ella?",
-                "Destino", MessageBoxButton.YesNoCancel, MessageBoxImage.Question, "Usar esta carpeta", $"Crear «{LibraryService.ProjectFolderName}»");
+            var answer = AppDialog.Show(this, L.T($"{dlg.FolderName}\n\nShould the files go directly in this folder, or in a folder named “{LibraryService.ProjectFolderName}” inside it?", $"{dlg.FolderName}\n\n¿Los archivos van directamente en esta carpeta, o en una carpeta «{LibraryService.ProjectFolderName}» dentro de ella?"),
+                L.T("Destination", "Destino"), MessageBoxButton.YesNoCancel, MessageBoxImage.Question, L.T("Use this folder", "Usar esta carpeta"), L.T($"Create “{LibraryService.ProjectFolderName}”", $"Crear «{LibraryService.ProjectFolderName}»"));
             if (answer == MessageBoxResult.Cancel) return;
             if (answer == MessageBoxResult.Yes) dest = Path.TrimEndingDirectorySeparator(dlg.FolderName);
         }
@@ -90,7 +90,7 @@ public partial class MoveRootWindow : Window
         int v = ++checkVersion;
         check = null;
         CheckText.Foreground = (Brush)FindResource("Muted");
-        CheckText.Text = "Revisando el destino y contando los archivos…";
+        CheckText.Text = L.T("Checking the destination and counting the files…", "Revisando el destino y contando los archivos…");
         UpdateStartButton();
         var dest = destRoot;
         var c = await Task.Run(() => RootMover.Prepare(source, dest));
@@ -112,13 +112,13 @@ public partial class MoveRootWindow : Window
         {
             CheckText.Foreground = (Brush)FindResource("Text");
             var resume = check.Existing != null
-                ? $"\nHay un traslado a medias hacia este destino: se retoma ({check.Existing.VerifiedCount:N0} archivos ya verificados)."
+                ? L.T($"\nThere is an unfinished transfer to this destination: it will be resumed ({check.Existing.VerifiedCount:N0} files already verified).", $"\nHay un traslado a medias hacia este destino: se retoma ({check.Existing.VerifiedCount:N0} archivos ya verificados).")
                 : "";
             CheckText.Text =
-                $"{check.Files:N0} archivos · {RootMover.Fmt(check.Bytes)} en total\n" +
-                $"Espacio libre en el destino: {RootMover.Fmt(check.FreeBytes)} (se necesitan {RootMover.Fmt(check.NeededBytes)} con margen)\n" +
-                $"Tiempo estimado: {RootMover.FmtTime(check.Estimate)} (se ajusta al empezar)" + resume +
-                (Move ? "\n\nEl origen no se borra hasta que todo esté copiado y verificado, y te lo preguntará antes." : "");
+                L.T($"{check.Files:N0} files · {RootMover.Fmt(check.Bytes)} in total\n", $"{check.Files:N0} archivos · {RootMover.Fmt(check.Bytes)} en total\n") +
+                L.T($"Free space in the destination: {RootMover.Fmt(check.FreeBytes)} ({RootMover.Fmt(check.NeededBytes)} needed, with a margin)\n", $"Espacio libre en el destino: {RootMover.Fmt(check.FreeBytes)} (se necesitan {RootMover.Fmt(check.NeededBytes)} con margen)\n") +
+                L.T($"Estimated time: {RootMover.FmtTime(check.Estimate)} (adjusted once it starts)", $"Tiempo estimado: {RootMover.FmtTime(check.Estimate)} (se ajusta al empezar)") + resume +
+                (Move ? L.T("\n\nThe source is not deleted until everything is copied and verified, and you will be asked first.", "\n\nEl origen no se borra hasta que todo esté copiado y verificado, y te lo preguntará antes.") : "");
         }
         UpdateStartButton();
     }
@@ -138,12 +138,12 @@ public partial class MoveRootWindow : Window
         SetupPanel.Visibility = Visibility.Collapsed;
         ResultPanel.Visibility = Visibility.Collapsed;
         ProgressPanel.Visibility = Visibility.Visible;
-        ProgressTitle.Text = move ? "Moviendo la carpeta principal…" : "Copiando la carpeta principal…";
+        ProgressTitle.Text = move ? L.T("Moving the main folder…", "Moviendo la carpeta principal…") : L.T("Copying the main folder…", "Copiando la carpeta principal…");
         ProgressRoute.Text = $"{source}  →  {destRoot}";
         FilesText.Text = BytesText.Text = "…";
-        EtaText.Text = "calculando…";
-        CurrentText.Text = "Preparando la lista de archivos…";
-        Buttons(("Cancelar", ButtonKind.Normal, CancelCopy));
+        EtaText.Text = L.T("calculating…", "calculando…");
+        CurrentText.Text = L.T("Preparing the file list…", "Preparando la lista de archivos…");
+        Buttons((L.T("Cancel", "Cancelar"), ButtonKind.Normal, CancelCopy));
 
         working = true;
         cts = new CancellationTokenSource();
@@ -156,12 +156,12 @@ public partial class MoveRootWindow : Window
         {
             if (startBytes < 0) { startBytes = p.Bytes; started = DateTime.Now; }
             Bar.Value = p.TotalBytes > 0 ? 1000.0 * p.Bytes / p.TotalBytes : (p.Total > 0 ? 1000.0 * p.Done / p.Total : 0);
-            FilesText.Text = $"{p.Done:N0} de {p.Total:N0}";
-            BytesText.Text = $"{RootMover.Fmt(p.Bytes)} de {RootMover.Fmt(p.TotalBytes)}";
+            FilesText.Text = L.T($"{p.Done:N0} of {p.Total:N0}", $"{p.Done:N0} de {p.Total:N0}");
+            BytesText.Text = L.T($"{RootMover.Fmt(p.Bytes)} of {RootMover.Fmt(p.TotalBytes)}", $"{RootMover.Fmt(p.Bytes)} de {RootMover.Fmt(p.TotalBytes)}");
             var secs = (DateTime.Now - started).TotalSeconds;
             var rate = secs > 2 ? (p.Bytes - startBytes) / secs : 0;
             EtaText.Text = rate > 0 ? RootMover.FmtTime(TimeSpan.FromSeconds((p.TotalBytes - p.Bytes) / rate))
-                         : p.Done >= p.Total ? "—" : "calculando…";
+                         : p.Done >= p.Total ? "—" : L.T("calculating…", "calculando…");
             CurrentText.Text = p.Current.Length > 0 ? p.Current : "";
         });
 
@@ -183,8 +183,8 @@ public partial class MoveRootWindow : Window
         catch (Exception ex) { fatal = ex.Explain(); journal ??= MoveJournal.Load(dest); }
         finally { working = false; }
 
-        if (fatal != null) { ShowStopped("No se pudo continuar", fatal, isError: true); return; }
-        if (cancelled || journal == null) { ShowStopped("Traslado en pausa", null, isError: false); return; }
+        if (fatal != null) { ShowStopped(L.T("Could not continue", "No se pudo continuar"), fatal, isError: true); return; }
+        if (cancelled || journal == null) { ShowStopped(L.T("Transfer paused", "Traslado en pausa"), null, isError: false); return; }
 
         if (!journal.AllVerified) { ShowErrors(); return; }
         AfterVerified(alreadySwitched: false);
@@ -194,7 +194,7 @@ public partial class MoveRootWindow : Window
     {
         if (cts == null || cts.IsCancellationRequested) return;
         cts.Cancel();
-        CurrentText.Text = "Cancelando… (termina el archivo actual)";
+        CurrentText.Text = L.T("Canceling… (finishing the current file)", "Cancelando… (termina el archivo actual)");
         ButtonsPanel.IsEnabled = false;
     }
 
@@ -210,35 +210,35 @@ public partial class MoveRootWindow : Window
     void ShowStopped(string title, string? problem, bool isError)
     {
         var j = journal;
-        string done = j == null ? "" : $"{j.VerifiedCount:N0} de {j.Files.Count:N0} archivos ya están copiados y verificados en el destino. ";
+        string done = j == null ? "" : L.T($"{j.VerifiedCount:N0} of {j.Files.Count:N0} files are already copied and verified in the destination. ", $"{j.VerifiedCount:N0} de {j.Files.Count:N0} archivos ya están copiados y verificados en el destino. ");
         ShowResult(isError ? "" : "", isError ? "Danger" : "Accent", title,
             (problem != null ? problem + "\n\n" : "") + done +
-            "Puedes retomar ahora o más adelante (la app te lo ofrecerá al abrirla), o deshacer y borrar lo copiado en el destino. " +
-            "El origen no se ha tocado.", null);
-        Buttons(("Deshacer", ButtonKind.Normal, UndoCopy),
-                ("Retomar después", ButtonKind.Normal, () => Close()),
-                ("Retomar ahora", ButtonKind.Primary, StartCopy));
+            L.T("You can resume now or later (the app will offer it when you open it), or undo and delete what was copied to the destination. ", "Puedes retomar ahora o más adelante (la app te lo ofrecerá al abrirla), o deshacer y borrar lo copiado en el destino. ") +
+            L.T("The source has not been touched.", "El origen no se ha tocado."), null);
+        Buttons((L.T("Undo", "Deshacer"), ButtonKind.Normal, UndoCopy),
+                (L.T("Resume later", "Retomar después"), ButtonKind.Normal, () => Close()),
+                (L.T("Resume now", "Retomar ahora"), ButtonKind.Primary, StartCopy));
     }
 
     void ShowErrors()
     {
         var j = journal!;
         var errs = j.Files.Where(f => f.State == MoveState.Error).ToList();
-        ShowResult("", "Danger", $"{errs.Count:N0} {(errs.Count == 1 ? "archivo no se pudo" : "archivos no se pudieron")} copiar",
-            $"Se copiaron y verificaron {j.VerifiedCount:N0} de {j.Files.Count:N0} archivos. " +
-            "Mientras falte alguno, la app sigue usando la carpeta actual y no se borra nada del origen. " +
-            "Cierra los programas que puedan estar usando esos archivos y reintenta.",
-            string.Join("\n", errs.Take(200).Select(f => $"• {f.Path}: {f.Error}")) + (errs.Count > 200 ? $"\n… y {errs.Count - 200} más" : ""));
-        Buttons(("Deshacer", ButtonKind.Normal, UndoCopy),
-                ("Retomar después", ButtonKind.Normal, () => Close()),
-                ("Reintentar", ButtonKind.Primary, StartCopy));
+        ShowResult("", "Danger", L.T($"{errs.Count:N0} {(errs.Count == 1 ? "file" : "files")} could not be copied", $"{errs.Count:N0} {(errs.Count == 1 ? "archivo no se pudo" : "archivos no se pudieron")} copiar"),
+            L.T($"{j.VerifiedCount:N0} of {j.Files.Count:N0} files were copied and verified. ", $"Se copiaron y verificaron {j.VerifiedCount:N0} de {j.Files.Count:N0} archivos. ") +
+            L.T("While any are missing, the app keeps using the current folder and nothing is deleted from the source. ", "Mientras falte alguno, la app sigue usando la carpeta actual y no se borra nada del origen. ") +
+            L.T("Close any programs that may be using those files and try again.", "Cierra los programas que puedan estar usando esos archivos y reintenta."),
+            string.Join("\n", errs.Take(200).Select(f => $"• {f.Path}: {f.Error}")) + (errs.Count > 200 ? L.T($"\n… and {errs.Count - 200} more", $"\n… y {errs.Count - 200} más") : ""));
+        Buttons((L.T("Undo", "Deshacer"), ButtonKind.Normal, UndoCopy),
+                (L.T("Resume later", "Retomar después"), ButtonKind.Normal, () => Close()),
+                (L.T("Try again", "Reintentar"), ButtonKind.Primary, StartCopy));
     }
 
     void UndoCopy()
     {
         if (journal == null) { SavePending(null); Close(); return; }
-        if (AppDialog.Show(this, $"¿Borrar del destino lo que se copió?\n\n{journal.Dest}\n\nEl origen no se toca: la app sigue usando la carpeta actual.",
-                "Deshacer", MessageBoxButton.YesNo, MessageBoxImage.Warning, "Borrar la copia", "Cancelar") != MessageBoxResult.Yes) return;
+        if (AppDialog.Show(this, L.T($"Delete what was copied to the destination?\n\n{journal.Dest}\n\nThe source is not touched: the app keeps using the current folder.", $"¿Borrar del destino lo que se copió?\n\n{journal.Dest}\n\nEl origen no se toca: la app sigue usando la carpeta actual."),
+                L.T("Undo", "Deshacer"), MessageBoxButton.YesNo, MessageBoxImage.Warning, L.T("Delete the copy", "Borrar la copia"), L.T("Cancel", "Cancelar")) != MessageBoxResult.Yes) return;
         RootMover.Undo(journal);
         SavePending(null);
         Close();
@@ -263,64 +263,64 @@ public partial class MoveRootWindow : Window
         }
         NewRoot = j.Dest;
 
-        string totals = $"{j.VerifiedCount:N0} archivos · {RootMover.Fmt(j.VerifiedBytes)}, todos verificados con SHA-256 " +
-                        $"(origen: {j.Files.Count:N0} archivos · {RootMover.Fmt(j.TotalBytes)}).";
+        string totals = L.T($"{j.VerifiedCount:N0} files · {RootMover.Fmt(j.VerifiedBytes)}, all verified with SHA-256 ", $"{j.VerifiedCount:N0} archivos · {RootMover.Fmt(j.VerifiedBytes)}, todos verificados con SHA-256 ") +
+                        L.T($"(source: {j.Files.Count:N0} files · {RootMover.Fmt(j.TotalBytes)}).", $"(origen: {j.Files.Count:N0} archivos · {RootMover.Fmt(j.TotalBytes)}).");
         if (!j.Move)
         {
-            ShowResult("", "Accent", "Copia terminada",
-                totals + $"\n\nLa app ya usa la nueva carpeta:\n{j.Dest}\n\nEl origen se conservó tal cual.", null);
-            Buttons(("Listo", ButtonKind.Primary, () => Close()));
+            ShowResult("", "Accent", L.T("Copy finished", "Copia terminada"),
+                totals + L.T($"\n\nThe app is now using the new folder:\n{j.Dest}\n\nThe source was kept as it was.", $"\n\nLa app ya usa la nueva carpeta:\n{j.Dest}\n\nEl origen se conservó tal cual."), null);
+            Buttons((L.T("Done", "Listo"), ButtonKind.Primary, () => Close()));
             return;
         }
-        ShowResult("", "Accent", "Todo copiado y verificado",
-            totals + $"\n\nLa app ya usa la nueva carpeta:\n{j.Dest}\n\n" +
-            $"Último paso: borrar los archivos del origen para liberar {RootMover.Fmt(j.VerifiedBytes)} en {Path.GetPathRoot(j.Source)}", null);
-        Buttons(("Conservar el origen", ButtonKind.Normal, KeepSource),
-                ("Borrar el origen…", ButtonKind.Danger, DeleteSource));
+        ShowResult("", "Accent", L.T("Everything copied and verified", "Todo copiado y verificado"),
+            totals + L.T($"\n\nThe app is now using the new folder:\n{j.Dest}\n\n", $"\n\nLa app ya usa la nueva carpeta:\n{j.Dest}\n\n") +
+            L.T($"Last step: delete the source files to free {RootMover.Fmt(j.VerifiedBytes)} on {Path.GetPathRoot(j.Source)}", $"Último paso: borrar los archivos del origen para liberar {RootMover.Fmt(j.VerifiedBytes)} en {Path.GetPathRoot(j.Source)}"), null);
+        Buttons((L.T("Keep the source", "Conservar el origen"), ButtonKind.Normal, KeepSource),
+                (L.T("Delete the source…", "Borrar el origen…"), ButtonKind.Danger, DeleteSource));
     }
 
     void KeepSource()
     {
         RootMover.Finish(journal!);
         SavePending(null);
-        ShowResult("", "Accent", "Listo",
-            $"La app usa la nueva carpeta. El origen se conservó; si más adelante quieres liberar ese espacio, puedes borrarlo desde el Explorador:\n{journal!.Source}", null);
-        Buttons(("Cerrar", ButtonKind.Primary, () => Close()));
+        ShowResult("", "Accent", L.T("Done", "Listo"),
+            L.T($"The app is using the new folder. The source was kept; if you want to free that space later, you can delete it from File Explorer:\n{journal!.Source}", $"La app usa la nueva carpeta. El origen se conservó; si más adelante quieres liberar ese espacio, puedes borrarlo desde el Explorador:\n{journal!.Source}"), null);
+        Buttons((L.T("Close", "Cerrar"), ButtonKind.Primary, () => Close()));
     }
 
     async void DeleteSource()
     {
         var j = journal!;
         if (AppDialog.Show(this,
-                $"¿Borrar los {j.VerifiedCount:N0} archivos del origen?\n\n{j.Source}\n\n" +
-                "Ya están copiados y verificados en el destino. Se borran de forma permanente (no van a la papelera). " +
-                "Un archivo que haya cambiado después de copiarse no se borra.",
-                "Borrar el origen", MessageBoxButton.YesNo, MessageBoxImage.Warning, "Borrar el origen", "Cancelar") != MessageBoxResult.Yes) return;
+                L.T($"Delete the {j.VerifiedCount:N0} source files?\n\n{j.Source}\n\n", $"¿Borrar los {j.VerifiedCount:N0} archivos del origen?\n\n{j.Source}\n\n") +
+                L.T("They are already copied and verified in the destination. They are deleted permanently (they do not go to the Recycle Bin). ", "Ya están copiados y verificados en el destino. Se borran de forma permanente (no van a la papelera). ") +
+                L.T("A file that changed after being copied is not deleted.", "Un archivo que haya cambiado después de copiarse no se borra."),
+                L.T("Delete the source", "Borrar el origen"), MessageBoxButton.YesNo, MessageBoxImage.Warning, L.T("Delete the source", "Borrar el origen"), L.T("Cancel", "Cancelar")) != MessageBoxResult.Yes) return;
 
         ButtonsPanel.IsEnabled = false;
         working = true;
-        ResultTitle.Text = "Borrando el origen…";
+        ResultTitle.Text = L.T("Deleting the source…", "Borrando el origen…");
         var r = await Task.Run(() => RootMover.DeleteSource(j, null));
         working = false;
         ButtonsPanel.IsEnabled = true;
 
         if (r.SourceMissing)
         {
-            ShowResult("", "Danger", "No se puede acceder al origen",
-                $"No se encuentra {j.Source} (¿el disco está desconectado?). No se marcó nada como borrado. " +
-                "Conéctalo y vuelve a abrir la app para terminar.", null);
-            Buttons(("Cerrar", ButtonKind.Primary, () => Close()));
+            ShowResult("", "Danger", L.T("The source cannot be accessed", "No se puede acceder al origen"),
+                L.T($"{j.Source} cannot be found (is the disk disconnected?). Nothing was marked as deleted. ", $"No se encuentra {j.Source} (¿el disco está desconectado?). No se marcó nada como borrado. ") +
+                L.T("Connect it and reopen the app to finish.", "Conéctalo y vuelve a abrir la app para terminar."), null);
+            Buttons((L.T("Close", "Cerrar"), ButtonKind.Primary, () => Close()));
             return;
         }
         // Lo que no se pudo borrar queda en el origen (con su copia verificada en el destino); el traslado está hecho
         RootMover.Finish(j);
         SavePending(null);
 
-        ShowResult("", "Accent", "Traslado terminado",
-            $"Archivos movidos: {r.Deleted:N0}\nEspacio liberado en el origen: {RootMover.Fmt(r.FreedBytes)}\n" +
-            $"Errores: {r.Errors.Count:N0}" + (r.Errors.Count > 0 ? " (esos archivos siguen en el origen; ya tienen su copia verificada en el destino)" : ""),
+        ShowResult("", "Accent", L.T("Transfer finished", "Traslado terminado"),
+            L.T($"Files moved: {r.Deleted:N0}\nSpace freed in the source: {RootMover.Fmt(r.FreedBytes)}\n", $"Archivos movidos: {r.Deleted:N0}\nEspacio liberado en el origen: {RootMover.Fmt(r.FreedBytes)}\n") +
+            L.T($"Errors: {r.Errors.Count:N0}", $"Errores: {r.Errors.Count:N0}") + (r.Errors.Count > 0 ? L.T(" (those files are still in the source; they already have a verified copy in the destination)", " (esos archivos siguen en el origen; ya tienen su copia verificada en el destino)") : ""),
             r.Errors.Count > 0 ? string.Join("\n", r.Errors.Take(200)) : null);
-        Buttons(("Listo", ButtonKind.Primary, () => Close()));
+        Buttons((L.T("Done", "Listo"), ButtonKind.Primary, () => Close()));
     }
 
     // ---------- Utilidades ----------
