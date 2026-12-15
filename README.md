@@ -19,6 +19,15 @@ A file organizer for Windows, built with C# and WPF (.NET 8). It stores your fil
 
 Download the `.zip` file from the [latest release](https://github.com/acha300/Archivum/releases/latest), extract it and open `Archivum.exe`. You don't need to install .NET.
 
+## Update
+
+1. Download the `.zip` file from the [latest release](https://github.com/acha300/Archivum/releases/latest) and extract it.
+2. Close Archivum.
+3. Copy the new `Archivum.exe` over the old one, in the same folder, and choose **Replace the file in the destination**.
+4. Open Archivum again.
+
+Your files, tags, notes and settings are kept, because they are not stored inside `Archivum.exe`. A desktop shortcut keeps working, because the program stays in the same place.
+
 ## Build
 
 You need Windows and the [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0).
