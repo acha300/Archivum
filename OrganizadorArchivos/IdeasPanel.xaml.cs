@@ -451,13 +451,19 @@ public partial class IdeasPanel : UserControl
     readonly Dictionary<string, Task<ImageSource?>> photoLoads = new(StringComparer.OrdinalIgnoreCase);
     Dictionary<string, FileEntry>? fileLookup;
 
-    /// <summary>Las fotos enlazadas a la idea, en el orden en que se enlazaron.</summary>
+    /// <summary>
+    /// Los archivos de la idea que pueden verse en pequeño (fotos, dibujos, videos, PDF, documentos,
+    /// modelos de Blender y 3D), en el orden en que se enlazaron. El audio y lo demás no tienen imagen.
+    /// </summary>
     List<string> PhotosOf(IdeaNode n)
     {
         if (svc == null || n.Files.Count == 0) return new();
         return n.Files.Select(FileOf).OfType<FileEntry>()
-            .Select(f => svc.FullPath(f)).Where(p => MediaViewer.GetKind(p) == MediaKind.Image).ToList();
+            .Select(f => svc.FullPath(f)).Where(HasPicture).ToList();
     }
+
+    static bool HasPicture(string path) => MediaViewer.GetKind(path) is MediaKind.Image or MediaKind.Paint or MediaKind.Video
+        or MediaKind.Pdf or MediaKind.Document or MediaKind.Blend or MediaKind.Model3D;
 
     /// <summary>El archivo de la biblioteca con ese Id (null si ya no está).</summary>
     FileEntry? FileOf(string id)
@@ -471,12 +477,15 @@ public partial class IdeasPanel : UserControl
         return fileLookup.GetValueOrDefault(id);
     }
 
-    /// <summary>La primera foto de la idea, en pequeño, arriba de su nombre (con «+N» si tiene más). Null si no tiene fotos.</summary>
+    /// <summary>
+    /// La primera imagen de la idea, en pequeño, arriba de su nombre (con «+N» si hay más archivos con imagen).
+    /// Si un archivo no trae imagen (un documento sin miniatura, por ejemplo) se prueba el siguiente;
+    /// si ninguno la trae, el recuadro desaparece. Null si la idea no tiene archivos con imagen.
+    /// </summary>
     FrameworkElement? PhotoFor(IdeaNode n)
     {
         var photos = PhotosOf(n);
         if (photos.Count == 0) return null;
-        var path = photos[0];
         var frame = new Border
         {
             Width = PhotoW,
@@ -485,8 +494,8 @@ public partial class IdeasPanel : UserControl
             HorizontalAlignment = HorizontalAlignment.Center,
         };
         frame.SetResourceReference(Border.BackgroundProperty, "Hover");
-        // Mientras carga (o si no se puede leer): el ícono de foto
-        var icon = new TextBlock { Text = "", FontFamily = new FontFamily("Segoe MDL2 Assets"), FontSize = 22, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+        // Mientras carga: el ícono de foto
+        var icon = new TextBlock { Text = "\uEB9F", FontFamily = new FontFamily("Segoe MDL2 Assets"), FontSize = 22, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
         icon.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
         frame.Child = icon;
         var grid = new Grid { Margin = new Thickness(0, 0, 0, 8), IsHitTestVisible = false };
@@ -504,15 +513,21 @@ public partial class IdeasPanel : UserControl
                 Child = new TextBlock { Text = $"+{photos.Count - 1}", Foreground = Brushes.White, FontSize = 11, FontWeight = FontWeights.SemiBold },
             });
         }
-        void Show(ImageSource? img)
+        void Show(ImageSource img)
         {
-            if (img == null) return;
             frame.Child = null;
             frame.Background = new ImageBrush(img) { Stretch = Stretch.UniformToFill };
         }
-        if (photoCache.TryGetValue(path, out var cached)) Show(cached);
-        else
+        // Se prueban los archivos en orden hasta encontrar uno con imagen
+        void Try(int i)
         {
+            if (i >= photos.Count) { grid.Visibility = Visibility.Collapsed; return; }
+            var path = photos[i];
+            if (photoCache.TryGetValue(path, out var cached))
+            {
+                if (cached != null) Show(cached); else Try(i + 1);
+                return;
+            }
             if (!photoLoads.TryGetValue(path, out var load))
             {
                 load = Task.Run(() => LoadPhoto(path));
@@ -523,19 +538,42 @@ public partial class IdeasPanel : UserControl
                 photoLoads.Remove(path);
                 var img = t.IsCompletedSuccessfully ? t.Result : null;
                 photoCache[path] = img;
-                Show(img);
+                if (img != null) Show(img); else Try(i + 1);
             }, TaskScheduler.FromCurrentSynchronizationContext());
         }
+        Try(0);
         return grid;
     }
 
-    static ImageSource? LoadPhoto(string path)
+    /// <summary>La imagen pequeña del archivo según su tipo (null si no trae ninguna). Corre en segundo plano.</summary>
+    static async Task<ImageSource?> LoadPhoto(string path)
     {
-        try { return MediaViewer.LoadImage(path, 320); }
-        catch
+        const int Size = 320;
+        System.Windows.Media.Imaging.BitmapSource? img = null;
+        try
         {
-            try { return DocFile.ShellThumbnail(path, 320); } catch { return null; }
+            using (DupFinder.Hold())
+            {
+                switch (MediaViewer.GetKind(path))
+                {
+                    case MediaKind.Image:
+                        try { img = MediaViewer.LoadImage(path, Size); }
+                        catch { img = DocFile.ShellThumbnail(path, Size); }
+                        break;
+                    case MediaKind.Paint: img = PaintFile.Load(path, Size); break;
+                    case MediaKind.Pdf:
+                        var doc = await DocFile.OpenPdfAsync(path);
+                        if (doc.PageCount > 0) img = await DocFile.RenderPdfPageAsync(doc, 0, Size);
+                        break;
+                    case MediaKind.Blend: img = BlendFile.LoadThumbnail(path) ?? DocFile.ShellThumbnail(path, Size); break;
+                    case MediaKind.Document: img = DocFile.LoadThumbnail(path, Size); break;
+                    default: img = DocFile.ShellThumbnail(path, Size); break; // videos y modelos 3D: la miniatura de Windows
+                }
+            }
         }
+        catch { img = null; }
+        if (img is { IsFrozen: false, CanFreeze: true }) img.Freeze();
+        return img;
     }
 
     // ---------- Flotación ----------
