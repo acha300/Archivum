@@ -424,7 +424,7 @@ public class TagBubbles : FrameworkElement
         return g;
     }
 
-    static bool IsLight(string hex)
+    internal static bool IsLight(string hex)
     {
         var col = ColorUtil.ToBrush(hex) is SolidColorBrush s ? s.Color : Colors.Gray;
         return 0.299 * col.R + 0.587 * col.G + 0.114 * col.B > 186;
@@ -526,6 +526,22 @@ public class TagBubbles : FrameworkElement
         var baseCol = TryFindResource("Muted") is SolidColorBrush m ? m.Color : Colors.Gray;
         var col = Color.FromArgb(0x48, baseCol.R, baseCol.G, baseCol.B);
         if (dotBrush != null && col == dotColor) return dotBrush;
+        var brush = MakeDotGrid(col);
+        brush.Freeze();
+        dotColor = col;
+        return dotBrush = brush;
+    }
+
+    /// <summary>El color de los puntitos según el tema: «Muted» muy suave.</summary>
+    public static Color DotColor(FrameworkElement where)
+    {
+        var baseCol = where.TryFindResource("Muted") is SolidColorBrush m ? m.Color : Colors.Gray;
+        return Color.FromArgb(0x48, baseCol.R, baseCol.G, baseCol.B);
+    }
+
+    /// <summary>Puntitos cada 36 px (también los usa el lienzo de Ideas, para que se vean iguales).</summary>
+    public static DrawingBrush MakeDotGrid(Color col)
+    {
         const double cell = 36;
         var group = new DrawingGroup();
         group.Children.Add(new GeometryDrawing(Brushes.Transparent, null, new RectangleGeometry(new Rect(0, 0, cell, cell))));
@@ -539,9 +555,7 @@ public class TagBubbles : FrameworkElement
             ViewboxUnits = BrushMappingMode.Absolute,
             Stretch = Stretch.None,
         };
-        brush.Freeze();
-        dotColor = col;
-        return dotBrush = brush;
+        return brush;
     }
 
     // ---------- Diagrama de pastel (con hueco en medio y nombres con líneas) ----------

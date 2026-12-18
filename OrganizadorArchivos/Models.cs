@@ -180,6 +180,8 @@ public class AppConfig
     public string? PendingMove { get; set; }
     /// <summary>Mostrar las etiquetas sugeridas según el tipo de archivo en la vista previa.</summary>
     public bool TagSuggestions { get; set; } = true;
+    /// <summary>Ideas: al soltar una idea arrastrada sigue un poco con el impulso que llevaba.</summary>
+    public bool IdeasInertia { get; set; } = true;
     /// <summary>Volumen de videos y audios, de 1 a 100.</summary>
     public double Volume { get; set; } = 50;
 
@@ -340,6 +342,7 @@ public class FileRow : INotifyPropertyChanged
         "blend" => "\uF158",
         "paint" => "\uE790",
         "substance" => "\uE81E", // capas: proyecto de texturas por capas
+        "archive" => "\uE7B8", // caja: archivo comprimido (.zip y .rar)
         _ => "\uE7C3",
     };
     static Brush BrushOf(string kind) => kind switch
@@ -357,12 +360,17 @@ public class FileRow : INotifyPropertyChanged
         "blend" => BlendBrush,
         "paint" => PaintBrush,
         "substance" => SubstanceBrush,
+        "archive" => ArchiveBrush,
         _ => DocBrush,
     };
 
     string Kind => IsFolder ? "folder" : KindOf(FullPath);
 
-    static string KindOf(string path) => MediaViewer.GetKind(path) switch
+    /// <summary>Comprimidos: el mismo ícono para .zip y .rar.</summary>
+    static bool IsArchive(string path) =>
+        System.IO.Path.GetExtension(path).ToLowerInvariant() is ".zip" or ".rar";
+
+    static string KindOf(string path) => IsArchive(path) ? "archive" : MediaViewer.GetKind(path) switch
     {
         MediaKind.Image => "image",
         MediaKind.Video => "video",
@@ -386,6 +394,7 @@ public class FileRow : INotifyPropertyChanged
     static readonly Brush BlendBrush = ColorUtil.ToBrush("#F97316");
     static readonly Brush PaintBrush = ColorUtil.ToBrush("#EC4899");
     static readonly Brush SubstanceBrush = ColorUtil.ToBrush("#E11D48");
+    static readonly Brush ArchiveBrush = ColorUtil.ToBrush("#B7791F");
     static readonly Brush DocBrush = ColorUtil.ToBrush("#8B93A1");
 
     static DateTime SafeCreationTime(string path)
@@ -433,6 +442,31 @@ public static class ColorUtil
         "#B07A94", // malva
         "#7D8794", // gris azulado
     };
+
+    /// <summary>8 tonos vivos, para elegir a mano (las etiquetas nuevas siguen usando la paleta apagada).</summary>
+    public static readonly string[] Vivid =
+    {
+        "#EF4444", // rojo
+        "#F97316", // naranja
+        "#EAB308", // amarillo
+        "#22C55E", // verde
+        "#06B6D4", // cian
+        "#3B82F6", // azul
+        "#8B5CF6", // violeta
+        "#EC4899", // rosa
+    };
+
+    /// <summary>Dorado apagado (el de antes de «Favorito») y dorado vivo (el de «Favorito» ahora).</summary>
+    public const string GoldMuted = "#B8963E", Gold = "#D4AF37";
+
+    /// <summary>
+    /// Todos los colores que se pueden elegir, 9 por fila: arriba los apagados y abajo los vivos,
+    /// cada fila termina con su dorado. Los dorados no se asignan solos a etiquetas nuevas.
+    /// </summary>
+    public static IEnumerable<string> AllColors => Palette.Append(GoldMuted).Concat(Vivid).Append(Gold);
+
+    /// <summary>Colores por fila en las cuadrículas de colores.</summary>
+    public const int PerRow = 9;
 
     public static string NextColor(int index) => Palette[index % Palette.Length];
 

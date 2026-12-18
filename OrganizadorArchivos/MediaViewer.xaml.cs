@@ -387,7 +387,7 @@ public partial class MediaViewer : UserControl
 
     // ---------- Fotos ----------
 
-    static BitmapSource LoadImage(string path, int decodeWidth)
+    internal static BitmapSource LoadImage(string path, int decodeWidth)
     {
         using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
 

@@ -82,6 +82,13 @@
                             <TextBlock Text="{local:T 'Tags', 'Etiquetas'}" VerticalAlignment="Center"/>
                         </StackPanel>
                     </Button>
+                    <Button x:Name="IdeasButton" Click="Ideas_Click" ToolTip="{local:T 'Organize ideas and how they relate on a board', 'Organizar ideas y sus relaciones en un lienzo'}"
+                            AllowDrop="True" DragOver="IdeasButton_DragOver" DragLeave="IdeasButton_DragLeave" Drop="IdeasButton_DragLeave">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xEA80;" Style="{StaticResource Icon}"/>
+                            <TextBlock Text="Ideas" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
                     <Border Width="1" Margin="10,6" Background="{DynamicResource Line}"/>
                     <Button Click="UploadFolder_Click" ToolTip="{local:T 'Add a whole folder with everything in it', 'Subir una carpeta entera con todo lo que tiene'}">
                         <StackPanel Orientation="Horizontal">
@@ -141,6 +148,9 @@
                                     <MenuItem x:Name="SuggestItem" Header="{local:T 'Suggest tags by file type', 'Etiquetas sugeridas por tipo de archivo'}" IsCheckable="True"
                                               Click="SuggestItem_Click"
                                               ToolTip="{local:T 'In the preview, suggests a couple of tags based on the extension (applied only when you click them)', 'En la vista previa, propone un par de etiquetas según la extensión (solo se ponen con un clic)'}"><MenuItem.Icon><TextBlock Style="{StaticResource MenuGlyph}" Text="&#xE8EC;"/></MenuItem.Icon></MenuItem>
+                                    <MenuItem x:Name="InertiaItem" Header="{local:T 'Ideas keep sliding when released', 'Las ideas siguen deslizándose al soltarlas'}" IsCheckable="True"
+                                              Click="InertiaItem_Click"
+                                              ToolTip="{local:T 'In Ideas, a node you drag and release carries on a little with the momentum it had', 'En Ideas, una idea que arrastras y sueltas sigue un poco con el impulso que llevaba'}"><MenuItem.Icon><TextBlock Style="{StaticResource MenuGlyph}" Text="&#xE7C2;"/></MenuItem.Icon></MenuItem>
                                     <MenuItem x:Name="LanguageItem" Header="{local:T 'Language', 'Idioma'}"><MenuItem.Icon><TextBlock Style="{StaticResource MenuGlyph}" Text="&#xE774;"/></MenuItem.Icon>
                                         <MenuItem x:Name="EnglishItem" Header="English" Click="English_Click"/>
                                         <MenuItem x:Name="SpanishItem" Header="Español" Click="Spanish_Click"/>
@@ -183,7 +193,7 @@
                                         <TextBlock x:Name="FavoritesCount" FontSize="11" Text="0"
                                                    HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                     </Border>
-                                    <TextBlock Text="&#xE735;" FontFamily="Segoe MDL2 Assets" FontSize="13" Foreground="#C8A44D"
+                                    <TextBlock Text="&#xE735;" FontFamily="Segoe MDL2 Assets" FontSize="13" Foreground="#D4AF37"
                                                Margin="0,0,10,0" VerticalAlignment="Center"/>
                                     <TextBlock Text="{local:T 'Favorites', 'Favoritos'}" VerticalAlignment="Center"/>
                                 </DockPanel>
@@ -258,6 +268,9 @@
             <!-- ===== Panel de duplicados ===== -->
             <local:DupsPanel x:Name="DupsView" Grid.Column="1" Margin="18,16" Visibility="Collapsed"/>
 
+            <!-- ===== Panel de ideas (lienzo con nodos) ===== -->
+            <local:IdeasPanel x:Name="IdeasView" Grid.Column="1" Margin="18,16" Visibility="Collapsed"/>
+
             <!-- ===== Contenido ===== -->
             <Grid x:Name="FilesView" Grid.Column="1" Margin="18,16">
                 <Grid.RowDefinitions>
@@ -312,6 +325,7 @@
                                     <MenuItem Header="{local:T 'Open / View', 'Abrir / Ver'}" Click="ViewLarge_Click" FontWeight="SemiBold"><MenuItem.Icon><TextBlock Style="{StaticResource MenuGlyph}" Text="&#xE8A7;"/></MenuItem.Icon></MenuItem>
                                     <MenuItem Header="{local:T 'Rename...', 'Cambiar nombre...'}" InputGestureText="F2" Click="Rename_Click"><MenuItem.Icon><TextBlock Style="{StaticResource MenuGlyph}" Text="&#xE8AC;"/></MenuItem.Icon></MenuItem>
                                     <MenuItem x:Name="TagsMenu" Header="{local:T 'Tag', 'Etiquetar'}"><MenuItem.Icon><TextBlock Style="{StaticResource MenuGlyph}" Text="&#xE8EC;"/></MenuItem.Icon></MenuItem>
+                                    <MenuItem x:Name="IdeasMenu" Header="{local:T 'Add to idea', 'Agregar a idea'}"><MenuItem.Icon><TextBlock Style="{StaticResource MenuGlyph}" Text="&#xEA80;"/></MenuItem.Icon></MenuItem>
                                     <Separator/>
                                     <MenuItem Header="{local:T 'Open with Windows', 'Abrir con Windows'}" Click="Open_Click"><MenuItem.Icon><TextBlock Style="{StaticResource MenuGlyph}" Text="&#xE8E5;"/></MenuItem.Icon></MenuItem>
                                     <MenuItem Header="{local:T 'Show in folder', 'Mostrar en la carpeta'}" Click="ShowInFolder_Click"><MenuItem.Icon><TextBlock Style="{StaticResource MenuGlyph}" Text="&#xED25;"/></MenuItem.Icon></MenuItem>
@@ -462,6 +476,22 @@
                                 <TextBlock x:Name="NoteHint" Text="{local:T 'Write a short note about this file...', 'Escribe una nota corta sobre este archivo...'}" Margin="11,6,0,0"
                                            VerticalAlignment="Top" Foreground="{DynamicResource Muted}" IsHitTestVisible="False"/>
                             </Grid>
+                        </StackPanel>
+                        <!-- En qué ideas está el archivo (solo archivos, de a uno) -->
+                        <StackPanel x:Name="FileIdeasPanel" Margin="0,12,0,0" Visibility="Collapsed">
+                            <DockPanel Margin="0,0,0,6">
+                                <Button x:Name="AddToIdeaButton" DockPanel.Dock="Right" Style="{StaticResource GhostButton}" Margin="0,-4,-6,-4" Padding="6,2"
+                                        FontSize="12" Click="AddToIdeaButton_Click" ToolTip="{local:T 'Link this file to an idea', 'Enlazar este archivo a una idea'}">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="&#xE710;" FontFamily="Segoe MDL2 Assets" FontSize="10" VerticalAlignment="Center" Margin="0,0,5,0"/>
+                                        <TextBlock Text="{local:T 'Add to idea', 'Agregar a idea'}" VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                </Button>
+                                <TextBlock Text="IDEAS" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource Muted}" VerticalAlignment="Center"/>
+                            </DockPanel>
+                            <WrapPanel x:Name="FileIdeasChips"/>
+                            <TextBlock x:Name="FileIdeasNone" FontSize="12" Foreground="{DynamicResource Muted}"
+                                       Text="{local:T 'Not in any idea.', 'No está en ninguna idea.'}"/>
                         </StackPanel>
                         <!-- Confirmar: saca de «Nuevos» lo seleccionado (solo sale si está en «Nuevos») -->
                         <StackPanel x:Name="ConfirmPanel" Margin="0,10,0,0" Visibility="Collapsed">

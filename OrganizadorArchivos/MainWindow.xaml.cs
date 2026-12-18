@@ -25,6 +25,12 @@ public partial class MainWindow : Window
         DupsView.CloseRequested += ShowFiles;
         DupsView.TrashRequested += TrashDuplicates;
         DupsView.Changed += SetDupsBadge;
+        IdeasView.CloseRequested += ShowFiles;
+        IdeasView.OpenFileRequested += OpenIdeaFile;
+        IdeasView.ShowFileRequested += id => RevealFile(id);
+        IdeasView.FileSelected += PreviewIdeaFile;
+        IdeasView.LinksChanged += UpdateFileIdeas;
+        IdeasView.Inertia = AppConfig.Load().IdeasInertia;
         DarkModeItem.IsChecked = Theme.Current.IsDark;
         Loaded += (_, _) => Init();
         Closed += (_, _) => { if (reopen) Reopen(); EnsureExit(); };
@@ -82,6 +88,7 @@ public partial class MainWindow : Window
         SettingsMenu.PlacementTarget = SettingsButton;
         DarkModeItem.IsChecked = Theme.Current.IsDark;
         SuggestItem.IsChecked = suggestionsOn;
+        InertiaItem.IsChecked = IdeasView.Inertia;
         LanguageItem.InputGestureText = L.T("English", "Español"); // el actual, a la derecha
         EnglishItem.IsChecked = !L.Spanish; // solo el elegido lleva ✓
         SpanishItem.IsChecked = L.Spanish;
@@ -98,6 +105,14 @@ public partial class MainWindow : Window
 
     /// <summary>Etiquetas sugeridas por tipo de archivo: encendidas o apagadas (se guarda en la configuración).</summary>
     bool suggestionsOn = AppConfig.Load().TagSuggestions;
+
+    void InertiaItem_Click(object sender, RoutedEventArgs e)
+    {
+        IdeasView.Inertia = InertiaItem.IsChecked;
+        var cfg = AppConfig.Load();
+        cfg.IdeasInertia = IdeasView.Inertia;
+        try { cfg.Save(); } catch { /* no es grave si no se guarda */ }
+    }
 
     void SuggestItem_Click(object sender, RoutedEventArgs e)
     {
@@ -225,6 +240,7 @@ public partial class MainWindow : Window
         WatchFolder(svc.Root);
         TagsView.Bind(svc);
         DupsView.Bind(svc);
+        IdeasView.Bind(svc);
         tagFilters.Clear();
         ReloadSidebar();
         locYear = (YearList.SelectedItem as YearItem)?.Year;
@@ -329,6 +345,7 @@ public partial class MainWindow : Window
     void RunMove(MoveRootWindow w)
     {
         SaveNote();
+        IdeasView.Flush(); // las ideas viajan con la carpeta principal
         if (svc != null) { try { svc.Save(); } catch { } }
         StopHashing();
         Preview.Release();
@@ -866,6 +883,7 @@ public partial class MainWindow : Window
     void Window_Closing(object? sender, System.ComponentModel.CancelEventArgs e)
     {
         SaveNote(); // por si se estaba escribiendo una nota
+        IdeasView.Flush();
         if (!isCopying) { StopHashing(); return; }
         e.Cancel = true;
         AppDialog.Show(this, L.T("Wait until the files finish copying.", "Espera a que termine de copiar los archivos."), L.T("Copying", "Copiando"),
@@ -1100,12 +1118,12 @@ public partial class MainWindow : Window
     }
 
     /// <summary>Carpetas: se entra en ellas. Fotos y videos: visor. Lo demás: programa de Windows.</summary>
-    void ViewOrOpen(FileRow row)
+    void ViewOrOpen(FileRow row, List<FileRow>? among = null)
     {
         if (row.IsFolder) OpenFolder(row);
         else switch (MediaViewer.GetKind(row.FullPath))
         {
-            case MediaKind.Image or MediaKind.Video or MediaKind.Audio or MediaKind.Paint or MediaKind.Pdf: OpenViewer(row); break;
+            case MediaKind.Image or MediaKind.Video or MediaKind.Audio or MediaKind.Paint or MediaKind.Pdf: OpenViewer(row, among); break;
             case MediaKind.Blend or MediaKind.Model3D when BlendFile.FindBlender() != null: Open3D(row); break;
             default: OpenFile(row); break;
         }
@@ -1292,6 +1310,7 @@ public partial class MainWindow : Window
     {
         var rows = SelectedRows();
         UpdateNote(rows);
+        UpdateFileIdeas();
         UpdateArchiveButton(rows);
         UpdateQuickTags(rows);
         UpdateConfirmButton(rows);
@@ -1356,9 +1375,10 @@ public partial class MainWindow : Window
     }
 
     /// <summary>Abre el visor grande con todas las fotos y videos de la lista actual.</summary>
-    void OpenViewer(FileRow row)
+    /// <param name="among">Entre qué archivos se pasa de uno a otro en el visor (si no, los de la lista).</param>
+    void OpenViewer(FileRow row, List<FileRow>? among = null)
     {
-        var media = ((IEnumerable<FileRow>)FileList.ItemsSource)
+        var media = (among ?? (IEnumerable<FileRow>)FileList.ItemsSource)
             .Where(r => !r.IsFolder && MediaViewer.GetKind(r.FullPath) is MediaKind.Image or MediaKind.Video or MediaKind.Audio or MediaKind.Paint or MediaKind.Pdf)
             .ToList();
         int index = media.IndexOf(row);
@@ -1486,13 +1506,30 @@ public partial class MainWindow : Window
         UpdateFavoritesButton();
     }
 
-    /// <summary>Oculta los paneles (etiquetas, duplicados) y quita el resaltado de sus botones.</summary>
+    /// <summary>El botón «Ideas» abre o cierra el lienzo de ideas (en lugar de la lista de archivos).</summary>
+    void Ideas_Click(object sender, RoutedEventArgs e)
+    {
+        if (svc == null) return;
+        if (IdeasView.Visibility == Visibility.Visible) { ShowFiles(); return; }
+        HidePanels();
+        FilesView.Visibility = Visibility.Collapsed;
+        IdeasView.Visibility = Visibility.Visible;
+        IdeasButton.SetResourceReference(BackgroundProperty, "Selected");
+        IdeasButton.SetResourceReference(BorderBrushProperty, "Accent");
+        UpdateFavoritesButton();
+        Preview.Release();
+    }
+
+    /// <summary>Oculta los paneles (etiquetas, duplicados, ideas) y quita el resaltado de sus botones.</summary>
     void HidePanels()
     {
         TagsView.Visibility = Visibility.Collapsed;
         DupsView.Visibility = Visibility.Collapsed;
+        IdeasView.Visibility = Visibility.Collapsed;
         TagsButton.ClearValue(BackgroundProperty);
         TagsButton.ClearValue(BorderBrushProperty);
+        IdeasButton.ClearValue(BackgroundProperty);
+        IdeasButton.ClearValue(BorderBrushProperty);
         DupsButton.ClearValue(BackgroundProperty);
         DupsButton.ClearValue(FontWeightProperty);
     }
@@ -1505,6 +1542,216 @@ public partial class MainWindow : Window
         UpdateFavoritesButton();
         FileList.Focus();
     }
+
+    // ---------- Archivos enlazados a ideas ----------
+
+    /// <summary>Los Id de los archivos (las carpetas no se enlazan a ideas).</summary>
+    static List<string> FileIds(IEnumerable<FileRow> rows) => rows.Where(r => r.Entry != null).Select(r => r.Entry!.Id).ToList();
+
+    /// <summary>Menú con las ideas (para enlazarles esos archivos) y «Nueva idea con esto».</summary>
+    void FillIdeasMenu(ItemsControl menu, List<string> fileIds)
+    {
+        menu.Items.Clear();
+        // Con varias pestañas, las ideas van agrupadas por pestaña (un submenú cada una)
+        var tabs = IdeasView.IdeasByTab();
+        foreach (var (tab, ideas) in tabs)
+        {
+            ItemsControl target = menu;
+            if (tabs.Count > 1)
+            {
+                var sub = new MenuItem { Header = new TextBlock { Text = tab, MaxWidth = 300, TextTrimming = TextTrimming.CharacterEllipsis }, Icon = MenuGlyph("\uE737") };
+                menu.Items.Add(sub);
+                target = sub;
+            }
+            foreach (var idea in ideas)
+            {
+                int has = fileIds.Count(idea.Files.Contains);
+                var id = idea.Id;
+                var title = idea.Title;
+                var item = new MenuItem
+                {
+                    Header = new TextBlock { Text = title, MaxWidth = 300, TextTrimming = TextTrimming.CharacterEllipsis }, // texto tal cual (sin teclas de acceso con «_»)
+                    Icon = new System.Windows.Shapes.Ellipse { Width = 10, Height = 10, Fill = ColorUtil.ToBrush(idea.Color) },
+                    IsEnabled = has < fileIds.Count,
+                    InputGestureText = has == fileIds.Count ? L.T("already in it", "ya está") : has > 0 ? L.T($"{fileIds.Count - has} missing", $"faltan {fileIds.Count - has}") : "",
+                };
+                item.Click += (_, _) => LinkToIdea(id, title, fileIds);
+                target.Items.Add(item);
+            }
+        }
+        if (menu.Items.Count > 0) menu.Items.Add(new Separator());
+        var create = new MenuItem
+        {
+            Header = fileIds.Count == 1 ? L.T("New idea with this file", "Nueva idea con este archivo") : L.T($"New idea with these {fileIds.Count} files", $"Nueva idea con estos {fileIds.Count} archivos"),
+            Icon = MenuGlyph(""),
+        };
+        create.Click += (_, _) =>
+        {
+            if (IdeasView.Visibility != Visibility.Visible) Ideas_Click(IdeasButton, new RoutedEventArgs());
+            IdeasView.NewIdeaWithFiles(fileIds);
+        };
+        menu.Items.Add(create);
+    }
+
+    void LinkToIdea(string ideaId, string title, List<string> fileIds)
+    {
+        int added = IdeasView.AddFiles(ideaId, fileIds);
+        StatusText.Text = added == 0 ? L.T($"Already linked to “{title}”.", $"Ya estaba enlazado a «{title}».")
+            : added == 1 ? L.T($"1 file linked to “{title}”.", $"1 archivo enlazado a «{title}».")
+            : L.T($"{added} files linked to “{title}”.", $"{added} archivos enlazados a «{title}».");
+    }
+
+    /// <summary>Vista previa: en qué ideas está el archivo seleccionado (un clic lleva a la idea).</summary>
+    void UpdateFileIdeas()
+    {
+        var rows = SelectedRows();
+        var entry = rows.Count == 1 ? rows[0].Entry : null;
+        FileIdeasPanel.Visibility = entry != null && svc != null ? Visibility.Visible : Visibility.Collapsed;
+        FileIdeasChips.Children.Clear();
+        if (entry == null || svc == null) return;
+        var ideas = IdeasView.IdeasWithFile(entry.Id);
+        FileIdeasNone.Visibility = ideas.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        foreach (var idea in ideas)
+        {
+            var id = idea.Id;
+            var color = ColorUtil.ToBrush(idea.Color);
+            var chip = new Border
+            {
+                CornerRadius = new CornerRadius(12),
+                BorderThickness = new Thickness(1.5),
+                BorderBrush = color,
+                Padding = new Thickness(8, 3, 10, 3),
+                Margin = new Thickness(0, 0, 6, 6),
+                Cursor = Cursors.Hand,
+                ToolTip = IdeasView.TabCount > 1 ? L.T($"Go to this idea (tab “{IdeasView.TabOf(idea.Id)}”)", $"Ir a esta idea (pestaña «{IdeasView.TabOf(idea.Id)}»)") : L.T("Go to this idea", "Ir a esta idea"),
+                Child = new StackPanel
+                {
+                    Orientation = Orientation.Horizontal,
+                    Children =
+                    {
+                        new System.Windows.Shapes.Ellipse { Width = 8, Height = 8, Fill = color, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0) },
+                        new TextBlock { Text = idea.Title, MaxWidth = 190, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center },
+                    },
+                },
+            };
+            chip.SetResourceReference(Border.BackgroundProperty, "Card");
+            chip.MouseLeftButtonUp += (_, _) => GoToIdea(id);
+            var menu = new ContextMenu();
+            var go = new MenuItem { Header = L.T("Go to the idea", "Ir a la idea"), Icon = MenuGlyph(""), FontWeight = FontWeights.SemiBold };
+            go.Click += (_, _) => GoToIdea(id);
+            var remove = new MenuItem { Header = L.T("Remove from this idea", "Quitar de esta idea"), Icon = MenuGlyph("") };
+            var fileId = entry.Id;
+            var title = idea.Title;
+            remove.Click += (_, _) =>
+            {
+                IdeasView.RemoveFiles(id, new[] { fileId });
+                StatusText.Text = L.T($"Removed from “{title}” (the file is untouched).", $"Quitado de «{title}» (el archivo no se toca).");
+            };
+            menu.Items.Add(go);
+            menu.Items.Add(remove);
+            chip.ContextMenu = menu;
+            FileIdeasChips.Children.Add(chip);
+        }
+    }
+
+    void AddToIdeaButton_Click(object sender, RoutedEventArgs e)
+    {
+        var ids = FileIds(SelectedRows());
+        if (ids.Count == 0) return;
+        var menu = new ContextMenu { PlacementTarget = AddToIdeaButton, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
+        FillIdeasMenu(menu, ids);
+        menu.IsOpen = true;
+    }
+
+    void GoToIdea(string ideaId)
+    {
+        if (IdeasView.Visibility != Visibility.Visible) Ideas_Click(IdeasButton, new RoutedEventArgs());
+        IdeasView.FocusIdea(ideaId);
+    }
+
+    /// <summary>Abre un archivo de una idea (en el visor se pasa entre los archivos de esa idea).</summary>
+    void OpenIdeaFile(string fileId, List<string> ideaFileIds)
+    {
+        if (svc == null) return;
+        var files = new Dictionary<string, FileEntry>();
+        foreach (var f in svc.Data.Files) files.TryAdd(f.Id, f);
+        var tagsById = svc.Data.Tags.ToDictionary(t => t.Id);
+        var rows = ideaFileIds.Where(files.ContainsKey).Select(id => files[id])
+            .Select(f => new FileRow(f, svc.FullPath(f), f.TagIds.Where(tagsById.ContainsKey).Select(t => tagsById[t]).ToList()))
+            .ToList();
+        var row = rows.FirstOrDefault(r => r.Entry!.Id == fileId);
+        if (row == null) return;
+        if (!File.Exists(row.FullPath))
+        {
+            AppDialog.Show(this, L.T($"“{row.Name}” is not on the disk anymore.", $"«{row.Name}» ya no está en el disco."), "Ideas", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+        ViewOrOpen(row, rows);
+    }
+
+    /// <summary>Va a la carpeta del archivo en la lista y lo selecciona.</summary>
+    /// <param name="show">Falso: solo se selecciona en la lista (oculta), para verlo en la vista previa desde el panel de ideas.</param>
+    void RevealFile(string fileId, bool show = true)
+    {
+        if (svc?.Data.Files.FirstOrDefault(f => f.Id == fileId) is not FileEntry f) return;
+        FileRow? Find() => ((IEnumerable<FileRow>?)FileList.ItemsSource)?.FirstOrDefault(r => r.Entry?.Id == fileId);
+        // Si ya está en la lista tal como está, no se cambia de carpeta ni se quita la búsqueda
+        var row = Find();
+        if (row == null)
+        {
+            if (f.Archived && !includeArchived)
+            {
+                includeArchived = true;
+                IncludeArchivedBox.IsChecked = true;
+            }
+            foreach (var t in tagFilters) t.IsChecked = false;
+            SearchBox.TextChanged -= Search_TextChanged;
+            SearchBox.Clear();
+            SearchHint.Visibility = Visibility.Visible;
+            SearchBox.TextChanged += Search_TextChanged;
+            NavigateTo(f.Year, Path.GetDirectoryName(f.FileName) ?? "");
+            row = Find();
+        }
+        if (show) ShowFiles();
+        if (row == null) return;
+        if (FileList.SelectedItems.Count != 1 || FileList.SelectedItem != row)
+        {
+            FileList.SelectedItems.Clear();
+            FileList.SelectedItem = row; // la vista previa se actualiza sola
+        }
+        FileList.ScrollIntoView(row);
+        if (!show) return;
+        FileList.UpdateLayout();
+        (FileList.ItemContainerGenerator.ContainerFromItem(row) as ListViewItem)?.Focus();
+    }
+
+    /// <summary>Se eligió un archivo en la lista de una idea: se ve en la vista previa (con sus etiquetas, nota y botones).</summary>
+    void PreviewIdeaFile(string fileId) => RevealFile(fileId, show: false);
+
+    // Arrastrar archivos hasta el botón «Ideas»: tras medio segundo se abre el lienzo para soltarlos sobre una idea
+    System.Windows.Threading.DispatcherTimer? ideasSpring;
+
+    void IdeasButton_DragOver(object sender, DragEventArgs e)
+    {
+        if (!e.Data.GetDataPresent(IdeasPanel.FileIdsFormat)) return;
+        e.Handled = true;
+        e.Effects = DragDropEffects.None;
+        if (IdeasView.Visibility == Visibility.Visible) return;
+        if (ideasSpring == null)
+        {
+            ideasSpring = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
+            ideasSpring.Tick += (_, _) =>
+            {
+                ideasSpring.Stop();
+                if (IdeasView.Visibility != Visibility.Visible) Ideas_Click(IdeasButton, new RoutedEventArgs());
+            };
+        }
+        if (!ideasSpring.IsEnabled) ideasSpring.Start();
+        StatusText.Text = L.T("Drag here and wait: the ideas board opens so you can drop them on an idea.",
+                              "Arrastra hasta aquí y espera: se abre el lienzo de ideas para soltarlos sobre una idea.");
+    }
+
+    void IdeasButton_DragLeave(object sender, DragEventArgs e) => ideasSpring?.Stop();
 
     // ---------- Duplicados ----------
 
@@ -1746,8 +1993,12 @@ public partial class MainWindow : Window
     void ListMenu_Opened(object sender, RoutedEventArgs e)
     {
         TagsMenu.Items.Clear();
+        IdeasMenu.Items.Clear();
         if (svc == null) return;
         var rows = SelectedRows();
+        var fileIds = FileIds(rows);
+        IdeasMenu.IsEnabled = fileIds.Count > 0; // las carpetas no se enlazan a ideas
+        if (fileIds.Count > 0) FillIdeasMenu(IdeasMenu, fileIds);
         var archFiles = rows.Where(r => !r.IsFolder).ToList();
         ArchiveMenuItem.Header = archFiles.Count > 0 && archFiles.All(r => r.IsArchived) ? L.T("Unarchive", "Desarchivar") : L.T("Archive", "Archivar");
         ArchiveMenuItem.IsEnabled = archFiles.Count > 0;
@@ -1932,9 +2183,12 @@ public partial class MainWindow : Window
         if (rows.Count == 0 || isCopying) return;
         draggingRows = rows;
         var before = StatusText.Text;
-        StatusText.Text = L.T($"Drag {(rows.Count == 1 ? "1 item" : $"{rows.Count} items")} onto a tag to apply it.",
-            $"Arrastra {(rows.Count == 1 ? "1 elemento" : $"{rows.Count} elementos")} sobre una etiqueta para ponérsela.");
-        try { DragDrop.DoDragDrop(FileList, new DataObject(RowsDragFormat, rows.Count), DragDropEffects.Copy); }
+        StatusText.Text = L.T($"Drag {(rows.Count == 1 ? "1 item" : $"{rows.Count} items")} onto a tag to apply it, or onto “Ideas” to link it to an idea.",
+            $"Arrastra {(rows.Count == 1 ? "1 elemento" : $"{rows.Count} elementos")} sobre una etiqueta para ponérsela, o sobre «Ideas» para enlazarlo a una idea.");
+        var data = new DataObject(RowsDragFormat, rows.Count);
+        // Para soltarlos sobre una idea: solo los archivos (las carpetas no se enlazan)
+        data.SetData(IdeasPanel.FileIdsFormat, string.Join("\n", rows.Where(r => r.Entry != null).Select(r => r.Entry!.Id)));
+        try { DragDrop.DoDragDrop(FileList, data, DragDropEffects.Copy); }
         finally
         {
             draggingRows = null;

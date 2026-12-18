@@ -1,0 +1,194 @@
+<UserControl x:Class="OrganizadorArchivos.IdeasPanel"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:OrganizadorArchivos"
+             FontFamily="Segoe UI" FontSize="13">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <!-- Título -->
+        <DockPanel>
+            <Button DockPanel.Dock="Right" Style="{StaticResource GhostButton}" Margin="0" Padding="10,6"
+                    Click="Back_Click" ToolTip="{local:T 'Back to the file list', 'Volver a la lista de archivos'}">
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="&#xE72B;" Style="{StaticResource Icon}"/>
+                    <TextBlock Text="{local:T 'Back to files', 'Volver a los archivos'}" VerticalAlignment="Center"/>
+                </StackPanel>
+            </Button>
+            <Button DockPanel.Dock="Right" Style="{StaticResource GhostButton}" Margin="0,0,6,0" Padding="10,6"
+                    Click="Fit_Click" ToolTip="{local:T 'Fit all ideas in view', 'Ver todas las ideas'}">
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="&#xE9A6;" Style="{StaticResource Icon}"/>
+                    <TextBlock Text="{local:T 'Show all', 'Ver todo'}" VerticalAlignment="Center"/>
+                </StackPanel>
+            </Button>
+            <Button DockPanel.Dock="Right" Style="{StaticResource PrimaryButton}" Margin="0,0,8,0"
+                    Click="NewIdea_Click" ToolTip="{local:T 'Add an idea in the middle of the board', 'Agregar una idea en el centro del lienzo'}">
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="&#xE710;" Style="{StaticResource Icon}"/>
+                    <TextBlock Text="{local:T 'New idea', 'Nueva idea'}" VerticalAlignment="Center"/>
+                </StackPanel>
+            </Button>
+            <!-- Buscar una idea por su nombre -->
+            <Grid DockPanel.Dock="Right" Width="240" Margin="0,0,12,0" VerticalAlignment="Center">
+                <TextBox x:Name="SearchBox" Padding="32,6,64,6" TextChanged="Search_TextChanged" PreviewKeyDown="Search_KeyDown"
+                         ToolTip="{local:T 'Finds ideas by their name or by the name of their files. Enter: next match · Shift+Enter: previous · Esc: clear', 'Encuentra ideas por su nombre o por el nombre de sus archivos. Enter: la siguiente · Mayús+Enter: la anterior · Esc: borrar'}"/>
+                <TextBlock Text="&#xE721;" FontFamily="Segoe MDL2 Assets" FontSize="12" Margin="11,0,0,0"
+                           VerticalAlignment="Center" Foreground="{DynamicResource Muted}" IsHitTestVisible="False"/>
+                <TextBlock x:Name="SearchHint" Text="{local:T 'Find an idea or file...', 'Buscar idea o archivo...'}" Margin="33,0,0,0"
+                           VerticalAlignment="Center" Foreground="{DynamicResource Muted}" IsHitTestVisible="False"/>
+                <TextBlock x:Name="SearchCount" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,10,0"
+                           FontSize="11" Foreground="{DynamicResource Muted}" IsHitTestVisible="False"/>
+            </Grid>
+            <StackPanel VerticalAlignment="Center">
+                <TextBlock Text="Ideas" FontSize="18" FontWeight="SemiBold"/>
+                <TextBlock Foreground="{DynamicResource Muted}" FontSize="12" Margin="0,2,0,0" TextWrapping="Wrap"
+                           Text="{local:T 'Double-click to create an idea. Drag the dot on its edge to connect it. Use the wheel to zoom.', 'Doble clic para crear una idea. Arrastra el punto de su borde para conectarla. La rueda acerca y aleja.'}"/>
+            </StackPanel>
+        </DockPanel>
+
+        <!-- Lienzo -->
+        <!-- Mismo fondo que el panel de burbujas: gris suave con puntitos (los puntitos se mueven con el lienzo) -->
+        <Border Grid.Row="2" Background="{DynamicResource SidebarBg}" BorderBrush="{DynamicResource Line}"
+                BorderThickness="1" CornerRadius="8" ClipToBounds="True">
+          <Grid>
+            <Grid x:Name="Surface" Background="Transparent" Focusable="True" FocusVisualStyle="{x:Null}" ClipToBounds="True"
+                  AllowDrop="True" DragOver="Surface_DragOver" DragLeave="Surface_DragLeave" Drop="Surface_Drop"
+                  MouseLeftButtonDown="Surface_MouseLeftButtonDown" MouseMove="Surface_MouseMove"
+                  MouseLeftButtonUp="Surface_MouseLeftButtonUp" LostMouseCapture="Surface_LostMouseCapture"
+                  MouseDown="Surface_MouseDown" MouseUp="Surface_MouseUp"
+                  MouseWheel="Surface_MouseWheel" KeyDown="Surface_KeyDown"
+                  PreviewMouseRightButtonDown="Surface_PreviewMouseRightButtonDown">
+                <Grid.ContextMenu>
+                    <ContextMenu>
+                        <MenuItem Header="{local:T 'New idea here', 'Nueva idea aquí'}" Click="NewIdeaHere_Click">
+                            <MenuItem.Icon><TextBlock Style="{StaticResource MenuGlyph}" Text="&#xE710;"/></MenuItem.Icon>
+                        </MenuItem>
+                        <MenuItem Header="{local:T 'Show all ideas', 'Ver todas las ideas'}" Click="Fit_Click">
+                            <MenuItem.Icon><TextBlock Style="{StaticResource MenuGlyph}" Text="&#xE9A6;"/></MenuItem.Icon>
+                        </MenuItem>
+                    </ContextMenu>
+                </Grid.ContextMenu>
+
+                <Canvas x:Name="World">
+                    <Canvas x:Name="LinksLayer"/>
+                    <Line x:Name="TempLine" Visibility="Collapsed" StrokeThickness="2" StrokeDashArray="4 3"
+                          Stroke="{DynamicResource Accent}" IsHitTestVisible="False"/>
+                    <Canvas x:Name="NodesLayer"/>
+                </Canvas>
+
+                <TextBlock x:Name="EmptyHint" HorizontalAlignment="Center" VerticalAlignment="Center" TextAlignment="Center"
+                           TextWrapping="Wrap" MaxWidth="400" Foreground="{DynamicResource Muted}" FontSize="14"
+                           IsHitTestVisible="False" LineHeight="22"
+                           Text="{local:T 'Double-click anywhere to create your first idea.&#10;Then drag the dot on its edge to connect it with another one.', 'Haz doble clic en cualquier parte para crear tu primera idea.&#10;Luego arrastra el punto de su borde para conectarla con otra.'}"/>
+                <TextBlock x:Name="ZoomText" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,12,10"
+                           Foreground="{DynamicResource Muted}" FontSize="11" IsHitTestVisible="False"/>
+
+                <!-- Aviso breve (p. ej. «Idea eliminada · Deshacer») -->
+                <Border x:Name="Toast" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,14"
+                        Background="#EE1F2937" CornerRadius="8" Padding="14,7" Visibility="Collapsed">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock x:Name="ToastText" Foreground="White" VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="460"/>
+                        <Button x:Name="ToastUndo" Style="{StaticResource GhostButton}" Foreground="#93C5FD" Margin="12,0,0,0" Padding="6,2"
+                                Content="{local:T 'Undo', 'Deshacer'}" Click="ToastUndo_Click"/>
+                    </StackPanel>
+                </Border>
+            </Grid>
+
+            <!-- Archivos de la idea seleccionada (fuera del lienzo: sus teclas y clics no llegan a él) -->
+            <Border x:Name="Drawer" HorizontalAlignment="Right" Width="310" Margin="0,12,12,12" Visibility="Collapsed"
+                    Background="{DynamicResource Card}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="10">
+                <Border.Effect>
+                    <DropShadowEffect Color="Black" Direction="270" ShadowDepth="4" BlurRadius="18" Opacity="0.18"/>
+                </Border.Effect>
+                <DockPanel Margin="14,12,14,12">
+                    <DockPanel DockPanel.Dock="Top">
+                        <Button DockPanel.Dock="Right" Style="{StaticResource GhostButton}" Margin="6,-4,-6,0" Padding="6,4" VerticalAlignment="Top"
+                                Click="DrawerClose_Click" ToolTip="{local:T 'Close', 'Cerrar'}">
+                            <TextBlock Text="&#xE711;" FontFamily="Segoe MDL2 Assets" FontSize="11"/>
+                        </Button>
+                        <Ellipse x:Name="DrawerDot" Width="12" Height="12" VerticalAlignment="Top" Margin="0,4,8,0"/>
+                        <TextBlock x:Name="DrawerTitle" FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                    </DockPanel>
+                    <TextBlock x:Name="DrawerCount" DockPanel.Dock="Top" Foreground="{DynamicResource Muted}" FontSize="12" Margin="20,2,0,10"/>
+                    <Button DockPanel.Dock="Bottom" Style="{StaticResource PrimaryButton}" HorizontalAlignment="Stretch" Margin="0,10,0,0" Padding="10,7"
+                            Click="AddFiles_Click" ToolTip="{local:T 'Choose files of your library to link to this idea', 'Elegir archivos de tu biblioteca para enlazarlos a esta idea'}">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE723;" Style="{StaticResource Icon}"/>
+                            <TextBlock Text="{local:T 'Link files...', 'Enlazar archivos...'}" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
+                    <!-- Nota de la idea -->
+                    <StackPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+                        <DockPanel Margin="0,0,0,6">
+                            <TextBlock x:Name="NoteCount" DockPanel.Dock="Right" FontSize="11" Foreground="{DynamicResource Muted}"/>
+                            <TextBlock Text="{local:T 'NOTE', 'NOTA'}" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource Muted}"/>
+                        </DockPanel>
+                        <Grid>
+                            <TextBox x:Name="NoteBox" Padding="8,6" TextWrapping="Wrap" AcceptsReturn="True" MinHeight="64" MaxHeight="200"
+                                     VerticalContentAlignment="Top" VerticalScrollBarVisibility="Auto"
+                                     TextChanged="NoteBox_TextChanged" LostKeyboardFocus="NoteBox_LostFocus" PreviewKeyDown="NoteBox_KeyDown"
+                                     ToolTip="{local:T 'Saved when you leave the box (or Ctrl+Enter). Esc undoes it.', 'Se guarda al salir del cuadro (o con Ctrl+Enter). Esc deshace.'}"/>
+                            <TextBlock x:Name="NoteHint" Text="{local:T 'Write a note about this idea...', 'Escribe una nota sobre esta idea...'}" Margin="11,7,0,0"
+                                       VerticalAlignment="Top" Foreground="{DynamicResource Muted}" IsHitTestVisible="False"/>
+                        </Grid>
+                    </StackPanel>
+                    <Grid>
+                        <ListBox x:Name="DrawerList" BorderThickness="0" Background="Transparent" SelectionMode="Extended"
+                                 ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                 MouseDoubleClick="DrawerList_MouseDoubleClick" KeyDown="DrawerList_KeyDown" SelectionChanged="DrawerList_SelectionChanged"
+                                 ContextMenuOpening="DrawerList_ContextMenuOpening">
+                            <ListBox.ContextMenu>
+                                <ContextMenu>
+                                    <MenuItem x:Name="DrawerOpenItem" Header="{local:T 'Open / View', 'Abrir / Ver'}" FontWeight="SemiBold" Click="DrawerOpen_Click">
+                                        <MenuItem.Icon><TextBlock Style="{StaticResource MenuGlyph}" Text="&#xE8A7;"/></MenuItem.Icon>
+                                    </MenuItem>
+                                    <MenuItem x:Name="DrawerShowItem" Header="{local:T 'Show in the file list', 'Mostrar en la lista de archivos'}" Click="DrawerShow_Click">
+                                        <MenuItem.Icon><TextBlock Style="{StaticResource MenuGlyph}" Text="&#xE8A9;"/></MenuItem.Icon>
+                                    </MenuItem>
+                                    <Separator/>
+                                    <MenuItem Header="{local:T 'Remove from this idea', 'Quitar de esta idea'}" InputGestureText="{local:T 'Del', 'Supr'}" Click="DrawerRemove_Click">
+                                        <MenuItem.Icon><TextBlock Style="{StaticResource MenuGlyph}" Text="&#xE738;"/></MenuItem.Icon>
+                                    </MenuItem>
+                                </ContextMenu>
+                            </ListBox.ContextMenu>
+                            <ListBox.ItemContainerStyle>
+                                <Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
+                                    <Setter Property="Padding" Value="4,5"/>
+                                    <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                                    <Setter Property="ToolTip" Value="{Binding Tip}"/>
+                                </Style>
+                            </ListBox.ItemContainerStyle>
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <DockPanel Opacity="{Binding Fade}">
+                                        <TextBlock DockPanel.Dock="Left" Text="{Binding Glyph}" Foreground="{Binding Brush}" FontFamily="Segoe MDL2 Assets" FontSize="16"
+                                                   VerticalAlignment="Center" Margin="0,0,10,0"/>
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis"/>
+                                            <TextBlock Text="{Binding Where}" FontSize="11" Foreground="{DynamicResource Muted}" TextTrimming="CharacterEllipsis"/>
+                                        </StackPanel>
+                                    </DockPanel>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                        <TextBlock x:Name="DrawerEmpty" TextWrapping="Wrap" Foreground="{DynamicResource Muted}" FontSize="12" LineHeight="18"
+                                   VerticalAlignment="Top" Margin="0,4,0,0"
+                                   Text="{local:T 'No files yet.&#10;&#10;Use “Link files...” below, or drag files from the list onto the “Ideas” button and drop them on this idea.&#10;&#10;In the list you can also right-click › “Add to idea”.', 'Todavía no tiene archivos.&#10;&#10;Usa «Enlazar archivos...» abajo, o arrastra archivos desde la lista hasta el botón «Ideas» y suéltalos sobre esta idea.&#10;&#10;En la lista también puedes hacer clic derecho › «Agregar a idea».'}"/>
+                    </Grid>
+                </DockPanel>
+            </Border>
+          </Grid>
+        </Border>
+
+        <!-- Pestañas (como en un navegador): va después del lienzo para quedar encima de su borde de arriba -->
+        <ScrollViewer Grid.Row="1" Margin="0,10,0,-1" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled"
+                      PreviewMouseWheel="Tabs_MouseWheel">
+            <StackPanel x:Name="TabsBar" Orientation="Horizontal" Margin="6,0,0,0"/>
+        </ScrollViewer>
+    </Grid>
+</UserControl>

@@ -29,17 +29,17 @@ public class Theme : INotifyPropertyChanged
     {
         ["Accent"] = ("#2563EB", "#3B82F6"),
         ["Danger"] = ("#DC2626", "#F87171"),
-        ["SidebarBg"] = ("#F3F4F6", "#1B1F26"),
-        ["Line"] = ("#E5E7EB", "#323843"),
-        ["Muted"] = ("#6B7280", "#9CA3AF"),
-        ["WindowBg"] = ("#FFFFFF", "#14171C"),
+        ["SidebarBg"] = ("#E4E7EB", "#1B1F26"),
+        ["Line"] = ("#D3D7DD", "#323843"),
+        ["Muted"] = ("#626A77", "#9CA3AF"),
+        ["WindowBg"] = ("#EEF0F3", "#14171C"),
         ["Text"] = ("#111827", "#E5E7EB"),
-        ["Card"] = ("#FFFFFF", "#232830"),
-        ["Hover"] = ("#E5E7EB", "#2E3440"),
-        ["Track"] = ("#E6E6E6", "#2B3038"),
-        ["ScrollThumb"] = ("#C1C4C9", "#4B5260"),
+        ["Card"] = ("#F8F9FA", "#232830"),
+        ["Hover"] = ("#DCE0E5", "#2E3440"),
+        ["Track"] = ("#DADDE2", "#2B3038"),
+        ["ScrollThumb"] = ("#B4B9C0", "#4B5260"),
         ["Selected"] = ("#CCE4FF", "#1E3F66"),
-        ["SelectedInactive"] = ("#E3E8EF", "#2A3442"),
+        ["SelectedInactive"] = ("#D9DFE8", "#2A3442"),
     };
 
     /// <summary>Colores del sistema que usan los controles normales de Windows (cuadros de texto, listas...).

@@ -26,7 +26,7 @@ public partial class TagsPanel : UserControl
     public TagsPanel()
     {
         InitializeComponent();
-        Palette.ItemsSource = ColorUtil.Palette.Select(h => new PaletteColor(h)).ToList();
+        Palette.ItemsSource = ColorUtil.AllColors.Select(h => new PaletteColor(h)).ToList();
         loadingView = true;
         if (AppConfig.Load().TagsPie) ViewPie.IsChecked = true;
         loadingView = false;

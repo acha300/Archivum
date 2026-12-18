@@ -121,7 +121,8 @@
                         <TextBox x:Name="NameBox" Padding="6,5" MaxLength="30" MaxWidth="420" HorizontalAlignment="Left" Width="420"
                                  KeyDown="NameBox_KeyDown"/>
                         <TextBlock Text="Color" Margin="0,10,0,6" Foreground="{DynamicResource Muted}" FontSize="12"/>
-                        <ItemsControl x:Name="Palette" ItemsPanel="{StaticResource WrapPanelTemplate}">
+                        <!-- 9 por fila: arriba los tonos apagados, abajo los vivos; cada fila acaba en dorado -->
+                        <ItemsControl x:Name="Palette" ItemsPanel="{StaticResource WrapPanelTemplate}" Width="270" HorizontalAlignment="Left">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
                                     <Button Width="24" Height="24" Margin="0,0,6,6" Cursor="Hand"

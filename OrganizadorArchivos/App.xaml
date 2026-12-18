@@ -8,17 +8,17 @@
         <!-- Colores del tema (claro). Theme.Apply los cambia por los del modo oscuro. -->
         <SolidColorBrush x:Key="Accent" Color="#2563EB"/>
         <SolidColorBrush x:Key="Danger" Color="#DC2626"/>
-        <SolidColorBrush x:Key="SidebarBg" Color="#F3F4F6"/>
-        <SolidColorBrush x:Key="Line" Color="#E5E7EB"/>
-        <SolidColorBrush x:Key="Muted" Color="#6B7280"/>
-        <SolidColorBrush x:Key="WindowBg" Color="White"/>
+        <SolidColorBrush x:Key="SidebarBg" Color="#E4E7EB"/>
+        <SolidColorBrush x:Key="Line" Color="#D3D7DD"/>
+        <SolidColorBrush x:Key="Muted" Color="#626A77"/>
+        <SolidColorBrush x:Key="WindowBg" Color="#EEF0F3"/>
         <SolidColorBrush x:Key="Text" Color="#111827"/>
-        <SolidColorBrush x:Key="Card" Color="White"/>
-        <SolidColorBrush x:Key="Hover" Color="#E5E7EB"/>
-        <SolidColorBrush x:Key="Track" Color="#E6E6E6"/>
-        <SolidColorBrush x:Key="ScrollThumb" Color="#C1C4C9"/>
+        <SolidColorBrush x:Key="Card" Color="#F8F9FA"/>
+        <SolidColorBrush x:Key="Hover" Color="#DCE0E5"/>
+        <SolidColorBrush x:Key="Track" Color="#DADDE2"/>
+        <SolidColorBrush x:Key="ScrollThumb" Color="#B4B9C0"/>
         <SolidColorBrush x:Key="Selected" Color="#CCE4FF"/>
-        <SolidColorBrush x:Key="SelectedInactive" Color="#E3E8EF"/>
+        <SolidColorBrush x:Key="SelectedInactive" Color="#D9DFE8"/>
 
         <!-- Botones -->
         <Style x:Key="BaseButton" TargetType="Button">

@@ -167,7 +167,10 @@ public class LibraryService
         if (!Data.Tags.Any(t => t.IsUnique))
             Data.Tags.Add(new FileTag { Name = FileTag.UniqueName, Color = "#7D8794" });
         if (!Data.Tags.Any(t => t.IsFavorite))
-            Data.Tags.Add(new FileTag { Name = FileTag.FavoriteName, Color = "#B8963E" });
+            Data.Tags.Add(new FileTag { Name = FileTag.FavoriteName, Color = ColorUtil.Gold });
+        // «Favorito» con el dorado apagado de antes pasa al dorado vivo (si se cambió a otro color, se respeta)
+        foreach (var t in Data.Tags.Where(t => t.IsFavorite && string.Equals(t.Color, ColorUtil.GoldMuted, StringComparison.OrdinalIgnoreCase)))
+            t.Color = ColorUtil.Gold;
         var fav = Data.Tags.Where(t => t.IsFavorite).Select(t => t.Id).ToHashSet();
         foreach (var f in Data.Folders) f.TagIds.RemoveAll(fav.Contains);
     }

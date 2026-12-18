@@ -11,6 +11,7 @@ A file organizer for Windows, built with C# and WPF (.NET 8). It stores your fil
 - Favorites, short notes and archiving.
 - Preview of images, videos, PDFs and documents.
 - Detection of duplicate files and similar images.
+- Ideas: a board where you connect ideas as nodes, link files to them, add notes and photo thumbnails, and keep several boards in tabs.
 - Moving the main folder to another drive, with every file verified.
 - Light and dark mode.
 - Available in English (default) and Spanish; change it in Settings > Language.
