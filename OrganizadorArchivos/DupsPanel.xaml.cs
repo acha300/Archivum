@@ -399,7 +399,7 @@ public partial class DupsPanel : UserControl
             Entry = e;
             Path = path;
             Name = System.IO.Path.GetFileName(e.FileName);
-            RelPath = System.IO.Path.Combine(e.Year.ToString(), e.FileName);
+            RelPath = System.IO.Path.Combine(e.Year, e.FileName);
             Details = L.T($"{FormatBytes(e.HashSize)} · added {L.Day(e.AddedAt)}", $"{FormatBytes(e.HashSize)} · agregado el {e.AddedAt:d}");
         }
         public FileEntry Entry { get; }

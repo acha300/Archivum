@@ -5,19 +5,19 @@ namespace OrganizadorArchivos;
 
 /// <summary>
 /// Maneja la carpeta principal: la que elija la persona, o una «Archivum» creada dentro de ella.
-///   CarpetaPrincipal\2025\...           archivos del año 2025
-///   CarpetaPrincipal\2026\...           archivos del año 2026
+///   CarpetaPrincipal\2026\...           una carpeta por cada tema, con el nombre que se quiera
+///   CarpetaPrincipal\Fotos\...          (las primeras versiones las hacían por año, y en el código se siguen llamando «Year»)
 ///   CarpetaPrincipal\biblioteca.json    etiquetas y datos de cada archivo
 /// </summary>
 public class LibraryService
 {
-    /// <summary>Nombre de la carpeta que contiene las carpetas de año.</summary>
+    /// <summary>Nombre de la carpeta que contiene las demás.</summary>
     public const string ProjectFolderName = "Archivum";
     /// <summary>Nombre que tenía esa carpeta antes de que la app se llamara Archivum. Se sigue aceptando.</summary>
     public const string LegacyFolderName = "databaul";
     public const string DataFileName = "biblioteca.json";
     /// <summary>Años que creaban siempre las primeras versiones (solo para pasar bibliotecas muy viejas).</summary>
-    static readonly int[] LegacyYears = { 2025, 2026 };
+    static readonly string[] LegacyYears = { "2025", "2026" };
     static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
 
     /// <summary>Todos los archivos, en subcarpetas también, sin ocultos/de sistema ni carpetas sin permiso.</summary>
@@ -82,7 +82,7 @@ public class LibraryService
         return new[] { ProjectFolderName, LegacyFolderName }.Select(n => Path.Combine(folder, n)).FirstOrDefault(HasLibrary);
     }
 
-    /// <summary>La biblioteca que contiene a esta carpeta (p. ej. si se eligió la carpeta de un año), o null.</summary>
+    /// <summary>La biblioteca que contiene a esta carpeta (p. ej. si se eligió una de sus carpetas), o null.</summary>
     public static string? FindParentLibrary(string chosen)
     {
         for (var d = Directory.GetParent(Path.TrimEndingDirectorySeparator(Path.GetFullPath(chosen))); d != null; d = d.Parent)
@@ -132,9 +132,9 @@ public class LibraryService
         var years = (oldLibrary?.Years ?? new()).Concat(LegacyYears).Distinct();
         foreach (var y in years)
         {
-            var oldYearDir = Path.Combine(parent, y.ToString());
+            var oldYearDir = Path.Combine(parent, y);
             if (Directory.Exists(oldYearDir))
-                Directory.Move(oldYearDir, Path.Combine(root, y.ToString()));
+                Directory.Move(oldYearDir, Path.Combine(root, y));
         }
     }
 
@@ -142,15 +142,13 @@ public class LibraryService
     public Library Data { get; private set; } = new();
 
     string DataPath => Path.Combine(Root, DataFileName);
-    public string YearFolder(int year) => Path.Combine(Root, year.ToString());
+    public string YearFolder(string year) => Path.Combine(Root, year);
     public string FullPath(FileEntry e) => Path.Combine(YearFolder(e.Year), e.FileName);
 
     public void Load()
     {
         if (File.Exists(DataPath))
             Data = JsonSerializer.Deserialize<Library>(File.ReadAllText(DataPath)) ?? new();
-        else
-            Data.Years.Add(DateTime.Now.Year); // primera vez en esta ubicación: se crea la carpeta del año actual
 
         Sync();
         EnsureBaseTags();
@@ -211,16 +209,21 @@ public class LibraryService
     /// <summary>Pone la biblioteca al día con lo que realmente hay en las carpetas.</summary>
     void Sync()
     {
-        // Carpetas de año creadas a mano (p. ej. "2027")
-        foreach (var dir in Directory.GetDirectories(Root))
-            if (IsYearName(Path.GetFileName(dir), out var y) && !Data.Years.Contains(y))
-                Data.Years.Add(y);
+        // Si el disco no está conectado no hay nada que comparar (y no se debe dar todo por perdido)
+        if (!Directory.Exists(Root)) throw new DirectoryNotFoundException(Root);
 
-        // Siempre debe haber al menos un año
-        if (Data.Years.Count == 0) Data.Years.Add(DateTime.Now.Year);
+        // Las carpetas que hay ahora, también las creadas, renombradas o borradas desde el Explorador
+        Data.Years.RemoveAll(y => !CanBeMainName(y) || !Directory.Exists(YearFolder(y)));
+        foreach (var dir in Directory.GetDirectories(Root).Where(IsMainFolder))
+        {
+            var name = Path.GetFileName(dir);
+            var known = Data.Years.FirstOrDefault(y => y.Equals(name, StringComparison.OrdinalIgnoreCase));
+            if (known == null) Data.Years.Add(name);
+            else if (known != name) Relabel(known, name); // solo cambiaron mayúsculas o minúsculas
+        }
 
-        foreach (var y in Data.Years)
-            Directory.CreateDirectory(YearFolder(y));
+        // Siempre debe haber al menos una
+        if (Data.Years.Count == 0) AddYear(L.T("General", "General"));
 
         SyncWithDisk();
 
@@ -244,7 +247,7 @@ public class LibraryService
     /// <summary>Cuánto se recuerdan los datos de algo que desapareció, por si vuelve o aparece en otro lugar.</summary>
     static readonly TimeSpan KeepMissing = TimeSpan.FromDays(30);
 
-    static string DiskKey(int year, string path) => $"{year}|{path}".ToLowerInvariant();
+    static string DiskKey(string year, string path) => $"{year}|{path}".ToLowerInvariant();
 
     /// <summary>
     /// Compara los registros con el disco: lo que se movió o renombró desde el Explorador conserva sus datos,
@@ -254,7 +257,7 @@ public class LibraryService
     {
         // Lo que hay ahora (incluidas subcarpetas, sin ocultos ni archivos de caché como .blend1)
         var files = new Dictionary<string, MoveTracker.Found>();
-        var folders = new Dictionary<string, (int Year, string Path, long Created)>();
+        var folders = new Dictionary<string, (string Year, string Path, long Created)>();
         foreach (var y in Data.Years)
         {
             var yearDir = YearFolder(y);
@@ -275,7 +278,7 @@ public class LibraryService
         // Lo que tenía registro y ya no está en su lugar
         Data.Files.RemoveAll(f => IsCacheFile(f.FileName));
         Data.Folders.RemoveAll(f => string.IsNullOrEmpty(f.Path));
-        var lostFiles = Data.Files.Where(f => !File.Exists(FullPath(f))).ToHashSet();
+        var lostFiles = Data.Files.Where(f => !Data.Years.Contains(f.Year) || !File.Exists(FullPath(f))).ToHashSet();
         var lostFolders = Data.Folders.Where(f => !Data.Years.Contains(f.Year) || !Directory.Exists(FolderFullPath(f.Year, f.Path))).ToHashSet();
         Data.Files.RemoveAll(lostFiles.Contains);
         Data.Folders.RemoveAll(lostFolders.Contains);
@@ -283,7 +286,7 @@ public class LibraryService
         // ¿Apareció en otro lugar?
         var knownFiles = Data.Files.Select(f => DiskKey(f.Year, f.FileName)).ToHashSet();
         var newFiles = files.Where(f => !knownFiles.Contains(f.Key)).Select(f => f.Value).ToList();
-        var moved = new List<(int, string, int, string)>();
+        var moved = new List<(string, string, string, string)>();
         foreach (var (old, now) in MoveTracker.MatchFiles(lostFiles.Concat(Data.MissingFiles), newFiles))
         {
             moved.Add((old.Year, old.FileName, now.Year, now.Path));
@@ -356,17 +359,17 @@ public class LibraryService
 
     // ---------- Carpetas ----------
 
-    public string FolderFullPath(int year, string relativePath) =>
+    public string FolderFullPath(string year, string relativePath) =>
         relativePath.Length == 0 ? YearFolder(year) : Path.Combine(YearFolder(year), relativePath);
 
-    /// <summary>¿«path» está dentro de la carpeta «folder»? (rutas relativas al año)</summary>
+    /// <summary>¿«path» está dentro de la carpeta «folder»? (rutas relativas a su carpeta principal)</summary>
     public static bool IsUnder(string path, string folder) =>
         folder.Length == 0 || path.StartsWith(folder + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
 
-    public FolderEntry? GetFolder(int year, string relativePath) =>
+    public FolderEntry? GetFolder(string year, string relativePath) =>
         Data.Folders.FirstOrDefault(f => f.Year == year && f.Path.Equals(relativePath, StringComparison.OrdinalIgnoreCase));
 
-    public FolderEntry GetOrAddFolder(int year, string relativePath)
+    public FolderEntry GetOrAddFolder(string year, string relativePath)
     {
         var f = GetFolder(year, relativePath);
         if (f != null) return f;
@@ -380,8 +383,8 @@ public class LibraryService
         try { return Directory.Exists(dir) ? Directory.GetCreationTime(dir) : DateTime.Now; } catch { return DateTime.Now; }
     }
 
-    /// <summary>Subcarpetas (rutas relativas al año) dentro de una carpeta; recursivo si se pide.</summary>
-    public List<string> SubFolders(int year, string relativePath, bool recursive)
+    /// <summary>Subcarpetas (rutas relativas a su carpeta principal) dentro de una carpeta; recursivo si se pide.</summary>
+    public List<string> SubFolders(string year, string relativePath, bool recursive)
     {
         var dir = FolderFullPath(year, relativePath);
         if (!Directory.Exists(dir)) return new();
@@ -396,7 +399,7 @@ public class LibraryService
     }
 
     /// <summary>Cambia las etiquetas de una carpeta (no toca las de sus archivos).</summary>
-    public void SetFolderTags(int year, string relativePath, IEnumerable<string> tagIds)
+    public void SetFolderTags(string year, string relativePath, IEnumerable<string> tagIds)
     {
         // «Favorito» es solo para archivos
         var fav = Data.Tags.Where(t => t.IsFavorite).Select(t => t.Id).ToHashSet();
@@ -407,10 +410,10 @@ public class LibraryService
     public FileTag? FavoriteTag => Data.Tags.FirstOrDefault(t => t.IsFavorite);
 
     /// <summary>Datos guardados de una carpeta (se crean si no existen).</summary>
-    public FolderEntry Folder(int year, string relativePath) => GetOrAddFolder(year, relativePath);
+    public FolderEntry Folder(string year, string relativePath) => GetOrAddFolder(year, relativePath);
 
-    /// <summary>Mueve una carpeta completa a otro año (en la misma ruta), con todo su contenido.</summary>
-    public void ChangeFolderYear(int year, string relativePath, int newYear)
+    /// <summary>Mueve una carpeta completa a otra carpeta principal (en la misma ruta), con todo su contenido.</summary>
+    public void ChangeFolderYear(string year, string relativePath, string newYear)
     {
         if (year == newYear) return;
         var oldDir = FolderFullPath(year, relativePath);
@@ -471,7 +474,7 @@ public class LibraryService
     }
 
     /// <summary>Cambia el nombre de una carpeta y actualiza todo lo que tiene adentro.</summary>
-    public void RenameFolder(int year, string relativePath, string newName)
+    public void RenameFolder(string year, string relativePath, string newName)
     {
         var oldDir = FolderFullPath(year, relativePath);
         var parentDir = Path.GetDirectoryName(oldDir)!;
@@ -479,14 +482,7 @@ public class LibraryService
         if (error != null) throw new IOException(error);
 
         var newDir = Path.Combine(parentDir, newName);
-        if (newName.Equals(Path.GetFileName(oldDir), StringComparison.OrdinalIgnoreCase))
-        {
-            // Solo cambian mayúsculas/minúsculas: Windows necesita un paso intermedio
-            var temp = Path.Combine(parentDir, Guid.NewGuid().ToString("N"));
-            Directory.Move(oldDir, temp);
-            Directory.Move(temp, newDir);
-        }
-        else Directory.Move(oldDir, newDir);
+        MoveFolder(oldDir, newDir);
 
         var parent = Path.GetDirectoryName(relativePath) ?? "";
         var newRelative = parent.Length == 0 ? newName : Path.Combine(parent, newName);
@@ -499,7 +495,7 @@ public class LibraryService
     }
 
     /// <summary>Envía una carpeta completa a la papelera.</summary>
-    public void DeleteFolder(int year, string relativePath)
+    public void DeleteFolder(string year, string relativePath)
     {
         var dir = FolderFullPath(year, relativePath);
         if (Directory.Exists(dir)) SendToRecycleBin(dir);
@@ -517,16 +513,106 @@ public class LibraryService
 
     // ---------- Subir archivos y carpetas ----------
 
-    /// <summary>Una copia pendiente: archivo de origen y ruta destino relativa a la carpeta del año.</summary>
+    /// <summary>Una copia pendiente: archivo de origen y ruta destino relativa a la carpeta elegida.</summary>
     /// <param name="Hidden">Oculto o de caché: solo viaja al mover una carpeta completa y no se registra en la biblioteca.</param>
     public record ImportJob(string Source, string TargetRelative, bool Hidden = false);
 
-    static bool IsYearName(string name, out int year) =>
-        int.TryParse(name, out year) && year is >= 1900 and <= 2200;
+    static bool CanBeMainName(string name) => name.Length > 0 && name.IndexOfAny(Path.GetInvalidFileNameChars()) < 0 && name.Trim('.', ' ').Length > 0;
+
+    /// <summary>¿Esta carpeta, que está directamente en la principal, es una de las de la biblioteca?
+    /// No las ocultas o de sistema, los accesos a otros lugares ni la del propio programa.</summary>
+    static bool IsMainFolder(string dir)
+    {
+        try
+        {
+            var info = new DirectoryInfo(dir);
+            return info.Exists && (info.Attributes & (FileAttributes.Hidden | FileAttributes.System)) == 0 && info.LinkTarget == null
+                && !AppContext.BaseDirectory.StartsWith(Path.TrimEndingDirectorySeparator(info.FullName) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
+        }
+        catch { return false; }
+    }
+
+    /// <summary>Las carpetas principales, por nombre.</summary>
+    public List<string> MainFolders() => Data.Years.OrderBy(y => y, StringComparer.CurrentCultureIgnoreCase).ToList();
+
+    /// <summary>La carpeta principal con ese nombre, como está escrita en el disco (null si no hay).</summary>
+    public string? FindMainFolder(string name) => Data.Years.FirstOrDefault(y => y.Equals(name, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>Quita los espacios y puntos finales, que Windows no guarda.</summary>
+    public static string CleanName(string name) => name.Trim().TrimEnd('.', ' ');
+
+    /// <summary>Lo que pesa una carpeta principal con todo lo que tiene (también lo oculto). Puede tardar: va en segundo plano.</summary>
+    public static long FolderSize(string dir, CancellationToken ct)
+    {
+        long total = 0;
+        foreach (var folder in OwnFolders(dir))
+            foreach (var file in new DirectoryInfo(folder).EnumerateFiles("*", AnyFileHere))
+            {
+                ct.ThrowIfCancellationRequested();
+                try { total += file.Length; } catch (IOException) { /* desapareció mientras se sumaba */ }
+            }
+        return total;
+    }
+
+    /// <summary>Pasa los datos de una carpeta principal a su nombre nuevo (sin tocar el disco).</summary>
+    void Relabel(string name, string newName)
+    {
+        Data.Years[Data.Years.IndexOf(name)] = newName;
+        foreach (var f in Data.Files.Concat(Data.MissingFiles).Where(f => f.Year == name)) f.Year = newName;
+        foreach (var f in Data.Folders.Concat(Data.MissingFolders).Where(f => f.Year == name)) f.Year = newName;
+    }
+
+    /// <summary>Cambia el nombre de una carpeta principal; sus archivos conservan etiquetas, notas e ideas.</summary>
+    public void RenameMainFolder(string name, string newName)
+    {
+        if (CheckName(Root, name, newName) is { } error) throw new IOException(error);
+        MoveFolder(YearFolder(name), YearFolder(newName));
+        Relabel(name, newName);
+    }
 
     /// <summary>
-    /// ¿La ruta es la carpeta principal o está dentro de uno de sus años? (eso no se puede subir: ya está en la biblioteca)
-    /// Lo demás que haya en la carpeta principal, al lado de los años, sí se puede subir.
+    /// Envía una carpeta principal completa a la papelera. Los datos de lo que tenía (etiquetas, notas, ideas) se recuerdan
+    /// un tiempo, así que si se restaura desde la papelera vuelve como estaba.
+    /// </summary>
+    public void DeleteMainFolder(string name)
+    {
+        var dir = YearFolder(name);
+        if (Directory.Exists(dir)) SendToRecycleBin(dir);
+
+        var now = DateTime.Now;
+        foreach (var f in Data.Files.Where(f => f.Year == name && f.DiskTime != 0)) { f.MissingSince = now; Data.MissingFiles.Add(f); }
+        foreach (var f in Data.Folders.Where(f => f.Year == name && f.DiskCreated != 0)) { f.MissingSince = now; Data.MissingFolders.Add(f); }
+        Data.Files.RemoveAll(f => f.Year == name);
+        Data.Folders.RemoveAll(f => f.Year == name);
+        Data.Years.Remove(name);
+        Resync(); // siempre queda al menos una carpeta
+    }
+
+    /// <summary>Mueve o renombra una carpeta en el disco (cambiar solo mayúsculas necesita un paso intermedio).</summary>
+    static void MoveFolder(string from, string to)
+    {
+        if (from.Equals(to, StringComparison.OrdinalIgnoreCase))
+        {
+            var temp = Path.Combine(Path.GetDirectoryName(from)!, Guid.NewGuid().ToString("N"));
+            Directory.Move(from, temp);
+            Directory.Move(temp, to);
+        }
+        else Directory.Move(from, to);
+    }
+
+    /// <summary>¿Un cambio en esta ruta puede afectar a la biblioteca? (no los archivos sueltos de la carpeta principal)</summary>
+    public bool AffectsLibrary(string path)
+    {
+        var root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(Root)) + Path.DirectorySeparatorChar;
+        if (!path.StartsWith(root, StringComparison.OrdinalIgnoreCase)) return true;
+        var top = root + path[root.Length..].Split(Path.DirectorySeparatorChar)[0];
+        // Si ya no existe, pudo ser una carpeta que se borró o cambió de nombre
+        return Directory.Exists(top) ? IsMainFolder(top) : !File.Exists(top);
+    }
+
+    /// <summary>
+    /// ¿La ruta es la carpeta principal o está dentro de una de sus carpetas? (eso no se puede subir: ya está en la biblioteca)
+    /// Los archivos sueltos que haya en la carpeta principal sí se pueden subir.
     /// </summary>
     public bool IsInLibrary(string path)
     {
@@ -534,15 +620,15 @@ public class LibraryService
         var root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(Root));
         if (full.Equals(root, StringComparison.OrdinalIgnoreCase)) return true;
         if (!full.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)) return false;
-        return IsYearName(full[(root.Length + 1)..].Split(Path.DirectorySeparatorChar)[0], out _);
+        return IsMainFolder(Path.Combine(root, full[(root.Length + 1)..].Split(Path.DirectorySeparatorChar)[0]));
     }
 
     /// <summary>
     /// Decide dónde irá cada archivo, sin copiar nada todavía.
-    /// Los archivos sueltos van a la carpeta del año; cada carpeta se copia completa
-    /// (con sus subcarpetas) dentro de la carpeta del año. Si el nombre ya existe se agrega " (1)".
+    /// Los archivos sueltos van a la carpeta elegida; cada carpeta se copia completa
+    /// (con sus subcarpetas) dentro de la carpeta elegida. Si el nombre ya existe se agrega " (1)".
     /// </summary>
-    public List<ImportJob> PlanImport(IEnumerable<string> files, IEnumerable<string> folders, int year,
+    public List<ImportJob> PlanImport(IEnumerable<string> files, IEnumerable<string> folders, string year,
         List<string>? topFolders = null, bool move = false)
     {
         var yearDir = YearFolder(year);
@@ -615,7 +701,7 @@ public class LibraryService
         VisibleFiles(folder).Count();
 
     /// <summary>Copia un archivo según el plan (se puede llamar desde un hilo en segundo plano).</summary>
-    public void CopyJob(ImportJob job, int year)
+    public void CopyJob(ImportJob job, string year)
     {
         var target = Path.Combine(YearFolder(year), job.TargetRelative);
         Directory.CreateDirectory(Path.GetDirectoryName(target)!);
@@ -626,7 +712,7 @@ public class LibraryService
     /// Mueve un archivo según el plan. A otro disco: copia, comprueba que la copia sea idéntica y solo entonces borra el original.
     /// Devuelve un aviso si quedó en la biblioteca pero el original no se pudo quitar.
     /// </summary>
-    public string? MoveJob(ImportJob job, int year)
+    public string? MoveJob(ImportJob job, string year)
     {
         var target = Path.Combine(YearFolder(year), job.TargetRelative);
         Directory.CreateDirectory(Path.GetDirectoryName(target)!);
@@ -679,15 +765,15 @@ public class LibraryService
     }
 
     /// <summary>Registra en la biblioteca un archivo ya copiado.</summary>
-    public FileEntry AddEntry(string relativePath, int year, IEnumerable<string> tagIds)
+    public FileEntry AddEntry(string relativePath, string year, IEnumerable<string> tagIds)
     {
         var entry = new FileEntry { FileName = relativePath, Year = year, TagIds = tagIds.Distinct().ToList() };
         Data.Files.Add(entry);
         return entry;
     }
 
-    /// <summary>Mueve el archivo a la carpeta de otro año (conservando su subcarpeta).</summary>
-    public void ChangeYear(FileEntry entry, int newYear)
+    /// <summary>Mueve el archivo a otra carpeta principal (conservando su subcarpeta).</summary>
+    public void ChangeYear(FileEntry entry, string newYear)
     {
         if (entry.Year == newYear) return;
         var oldPath = FullPath(entry);
@@ -709,7 +795,7 @@ public class LibraryService
         Data.Files.Remove(entry); // la carpeta se queda aunque quede vacía (como en el Explorador)
     }
 
-    /// <summary>Borra subcarpetas que quedaron vacías, subiendo hasta (sin incluir) la carpeta del año.</summary>
+    /// <summary>Borra subcarpetas que quedaron vacías, subiendo hasta (sin incluir) la carpeta elegida.</summary>
     static void RemoveEmptyFolders(string dir, string stopAt)
     {
         try
@@ -725,10 +811,11 @@ public class LibraryService
         catch { /* no es grave si no se puede borrar */ }
     }
 
-    public void AddYear(int year)
+    /// <summary>Agrega una carpeta principal (la crea si no existe).</summary>
+    public void AddYear(string year)
     {
-        if (!Data.Years.Contains(year)) Data.Years.Add(year);
         Directory.CreateDirectory(YearFolder(year));
+        if (!Data.Years.Contains(year)) Data.Years.Add(year);
     }
 
     public void DeleteTag(FileTag tag)
@@ -812,12 +899,13 @@ public class LibraryService
     static void SendToRecycleBin(string path)
     {
         const uint FO_DELETE = 3;
-        const ushort FOF_SILENT = 0x4, FOF_NOCONFIRMATION = 0x10, FOF_ALLOWUNDO = 0x40, FOF_NOERRORUI = 0x400;
+        const ushort FOF_SILENT = 0x4, FOF_NOCONFIRMATION = 0x10, FOF_ALLOWUNDO = 0x40, FOF_NOERRORUI = 0x400,
+            FOF_WANTNUKEWARNING = 0x4000; // si no cabe en la papelera, Windows pregunta antes de borrar para siempre
         var op = new SHFILEOPSTRUCT
         {
             wFunc = FO_DELETE,
             pFrom = path + '\0', // la API exige doble terminador nulo
-            fFlags = FOF_ALLOWUNDO | FOF_NOCONFIRMATION | FOF_SILENT | FOF_NOERRORUI,
+            fFlags = FOF_ALLOWUNDO | FOF_NOCONFIRMATION | FOF_SILENT | FOF_NOERRORUI | FOF_WANTNUKEWARNING,
         };
         int result = SHFileOperation(ref op);
         if (result != 0 || op.fAnyOperationsAborted)

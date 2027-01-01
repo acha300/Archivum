@@ -164,9 +164,28 @@
                     </Border>
                     <ScrollViewer VerticalScrollBarVisibility="Auto">
                         <StackPanel Margin="14,16,14,14">
-                            <TextBlock Text="{local:T 'YEAR', 'AÑO'}" Style="{StaticResource SectionTitle}"/>
-                            <ListBox x:Name="YearList" DisplayMemberPath="Label" Background="Transparent" BorderThickness="0"
-                                     SelectionChanged="Filter_Changed" PreviewMouseLeftButtonUp="YearList_PreviewMouseLeftButtonUp">
+                            <TextBlock Text="{local:T 'FOLDERS', 'CARPETAS'}" Style="{StaticResource SectionTitle}"/>
+                            <ListBox x:Name="YearList" Background="Transparent" BorderThickness="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                     SelectionChanged="Filter_Changed" PreviewMouseLeftButtonUp="YearList_PreviewMouseLeftButtonUp"
+                                     ContextMenuOpening="YearList_ContextMenuOpening">
+                                <ListBox.ContextMenu>
+                                    <ContextMenu>
+                                        <MenuItem Header="{local:T 'Rename...', 'Cambiar nombre...'}" Click="RenameYear_Click"><MenuItem.Icon><TextBlock Style="{StaticResource MenuGlyph}" Text="&#xE8AC;"/></MenuItem.Icon></MenuItem>
+                                        <MenuItem Header="{local:T 'Open in File Explorer', 'Abrir en el Explorador'}" Click="ShowYear_Click"><MenuItem.Icon><TextBlock Style="{StaticResource MenuGlyph}" Text="&#xE838;"/></MenuItem.Icon></MenuItem>
+                                        <Separator/>
+                                        <MenuItem Header="{local:T 'Delete folder...', 'Eliminar carpeta...'}" Click="DeleteYear_Click" Foreground="{DynamicResource Danger}"><MenuItem.Icon><TextBlock Style="{StaticResource MenuGlyph}" Text="&#xE74D;" Foreground="{DynamicResource Danger}"/></MenuItem.Icon></MenuItem>
+                                    </ContextMenu>
+                                </ListBox.ContextMenu>
+                                <!-- El nombre de la carpeta y, a su lado, lo que pesa -->
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <DockPanel ToolTip="{Binding Label}" Background="Transparent">
+                                            <TextBlock DockPanel.Dock="Right" Text="{Binding SizeText}" FontSize="11" Margin="8,0,0,0"
+                                                       Foreground="{DynamicResource Muted}" VerticalAlignment="Center"/>
+                                            <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                                        </DockPanel>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
                                 <ListBox.ItemContainerStyle>
                                     <Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
                                         <Setter Property="Padding" Value="10,7"/>
@@ -179,7 +198,7 @@
                                     Foreground="{DynamicResource Muted}" Click="AddYear_Click">
                                 <StackPanel Orientation="Horizontal">
                                     <TextBlock Text="&#xE710;" Style="{StaticResource Icon}" FontSize="11"/>
-                                    <TextBlock Text="{local:T 'Add year', 'Agregar año'}" VerticalAlignment="Center"/>
+                                    <TextBlock Text="{local:T 'New folder', 'Nueva carpeta'}" VerticalAlignment="Center"/>
                                 </StackPanel>
                             </Button>
 
@@ -329,7 +348,7 @@
                                     <Separator/>
                                     <MenuItem Header="{local:T 'Open with Windows', 'Abrir con Windows'}" Click="Open_Click"><MenuItem.Icon><TextBlock Style="{StaticResource MenuGlyph}" Text="&#xE8E5;"/></MenuItem.Icon></MenuItem>
                                     <MenuItem Header="{local:T 'Show in folder', 'Mostrar en la carpeta'}" Click="ShowInFolder_Click"><MenuItem.Icon><TextBlock Style="{StaticResource MenuGlyph}" Text="&#xED25;"/></MenuItem.Icon></MenuItem>
-                                    <MenuItem Header="{local:T 'Edit year and tags...', 'Editar año y etiquetas...'}" Click="Edit_Click"><MenuItem.Icon><TextBlock Style="{StaticResource MenuGlyph}" Text="&#xE70F;"/></MenuItem.Icon></MenuItem>
+                                    <MenuItem Header="{local:T 'Edit folder and tags...', 'Editar carpeta y etiquetas...'}" Click="Edit_Click"><MenuItem.Icon><TextBlock Style="{StaticResource MenuGlyph}" Text="&#xE70F;"/></MenuItem.Icon></MenuItem>
                                     <Separator/>
                                     <MenuItem x:Name="ArchiveMenuItem" Header="{local:T 'Archive', 'Archivar'}" Click="Archive_Click"><MenuItem.Icon><TextBlock Style="{StaticResource MenuGlyph}" Text="&#xE7B8;"/></MenuItem.Icon></MenuItem>
                                     <MenuItem Header="{local:T 'Send to Recycle Bin', 'Enviar a la papelera'}" Click="Delete_Click" Foreground="{DynamicResource Danger}"><MenuItem.Icon><TextBlock Style="{StaticResource MenuGlyph}" Text="&#xE74D;" Foreground="{DynamicResource Danger}"/></MenuItem.Icon></MenuItem>
@@ -367,17 +386,17 @@
                                             </DataTemplate>
                                         </GridViewColumn.CellTemplate>
                                     </GridViewColumn>
-                                    <GridViewColumn x:Name="ColFolder" Header="{local:T 'Folder', 'Carpeta'}" Width="100">
+                                    <GridViewColumn x:Name="ColYear" Header="{local:T 'Folder', 'Carpeta'}" Width="90">
                                         <GridViewColumn.CellTemplate>
                                             <DataTemplate>
-                                                <TextBlock Text="{Binding Folder}" Foreground="{DynamicResource Muted}" TextTrimming="CharacterEllipsis"/>
+                                                <TextBlock Text="{Binding Year}" Foreground="{DynamicResource Muted}" TextTrimming="CharacterEllipsis"/>
                                             </DataTemplate>
                                         </GridViewColumn.CellTemplate>
                                     </GridViewColumn>
-                                    <GridViewColumn x:Name="ColYear" Header="{local:T 'Year', 'Año'}" Width="50">
+                                    <GridViewColumn x:Name="ColFolder" Header="{local:T 'Subfolder', 'Subcarpeta'}" Width="90">
                                         <GridViewColumn.CellTemplate>
                                             <DataTemplate>
-                                                <TextBlock Text="{Binding Year}" Foreground="{DynamicResource Muted}"/>
+                                                <TextBlock Text="{Binding Folder}" Foreground="{DynamicResource Muted}" TextTrimming="CharacterEllipsis"/>
                                             </DataTemplate>
                                         </GridViewColumn.CellTemplate>
                                     </GridViewColumn>
@@ -520,7 +539,7 @@
                                     <TextBlock Text="{local:T 'Rename', 'Renombrar'}" FontSize="12" HorizontalAlignment="Center" Margin="0,3,0,0"/>
                                 </StackPanel>
                             </Button>
-                            <Button Margin="3,0" Padding="4,7" Click="Edit_Click" ToolTip="{local:T 'Change year and tags', 'Cambiar año y etiquetas'}">
+                            <Button Margin="3,0" Padding="4,7" Click="Edit_Click" ToolTip="{local:T 'Change folder and tags', 'Cambiar carpeta y etiquetas'}">
                                 <StackPanel>
                                     <TextBlock Text="&#xE787;" FontFamily="Segoe MDL2 Assets" FontSize="15" HorizontalAlignment="Center"/>
                                     <TextBlock Text="{local:T 'Edit', 'Editar'}" FontSize="12" HorizontalAlignment="Center" Margin="0,3,0,0"/>

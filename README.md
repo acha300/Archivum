@@ -2,10 +2,11 @@
 
 # Archivum
 
-A file organizer for Windows, built with C# and WPF (.NET 8). It stores your files by year and helps you find them with tags, notes and search.
+A file organizer for Windows, built with C# and WPF (.NET 8). It stores your files in folders that you name yourself and helps you find them with tags, notes and search.
 
 ## Features
 
+- Main folders with any name you like, each showing its total size.
 - Colored tags that you can apply to many files at once.
 - Suggested tags based on the file type (can be turned off).
 - Favorites, short notes and archiving.

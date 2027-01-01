@@ -13,13 +13,14 @@
     <Grid>
     <StackPanel Margin="20">
         <TextBlock x:Name="HeaderText" FontSize="16" FontWeight="SemiBold" Text="{local:T 'Rename', 'Cambiar nombre'}" Margin="0,0,30,0" TextTrimming="CharacterEllipsis"/>
-        <TextBlock Text="{local:T 'New name', 'Nuevo nombre'}" FontWeight="SemiBold" Margin="0,14,0,6"/>
+        <TextBlock x:Name="InfoText" TextWrapping="Wrap" Margin="0,12,0,0" Visibility="Collapsed"/>
+        <TextBlock x:Name="NameLabel" TextWrapping="Wrap" Text="{local:T 'New name', 'Nuevo nombre'}" FontWeight="SemiBold" Margin="0,14,0,6"/>
         <TextBox x:Name="NameBox" Padding="6,5"/>
         <TextBlock x:Name="ErrorText" Foreground="{DynamicResource Danger}" TextWrapping="Wrap" Margin="0,6,0,0"
                    Visibility="Collapsed"/>
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,20,0,0">
             <Button Content="{local:T 'Cancel', 'Cancelar'}" IsCancel="True"/>
-            <Button Content="{local:T 'Rename', 'Cambiar nombre'}" Style="{StaticResource PrimaryButton}" IsDefault="True" Margin="4,0,0,0"
+            <Button x:Name="OkButton" Content="{local:T 'Rename', 'Cambiar nombre'}" Style="{StaticResource PrimaryButton}" IsDefault="True" Margin="4,0,0,0"
                     Click="Ok_Click"/>
         </StackPanel>
     </StackPanel>

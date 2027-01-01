@@ -8,7 +8,7 @@ namespace OrganizadorArchivos;
 public static class MoveTracker
 {
     /// <summary>Un archivo que está en el disco y la biblioteca todavía no conoce.</summary>
-    public record Found(int Year, string Path, long Size, long Modified, long Created);
+    public record Found(string Year, string Path, long Size, long Modified, long Created);
 
     /// <summary>Empareja archivos desaparecidos con archivos nuevos. Cada uno se usa una sola vez.</summary>
     public static List<(FileEntry Old, Found New)> MatchFiles(IEnumerable<FileEntry> lost, IEnumerable<Found> found)
@@ -55,13 +55,13 @@ public static class MoveTracker
     /// Empareja carpetas desaparecidas con carpetas nuevas: por su fecha de creación (Windows la conserva al mover
     /// o renombrar) o, si no, porque sus archivos se fueron todos juntos a otra carpeta.
     /// </summary>
-    public static List<(FolderEntry Old, int Year, string Path)> MatchFolders(IEnumerable<FolderEntry> lost,
-        IEnumerable<(int Year, string Path, long Created)> found,
-        IReadOnlyCollection<(int OldYear, string OldPath, int NewYear, string NewPath)> movedFiles)
+    public static List<(FolderEntry Old, string Year, string Path)> MatchFolders(IEnumerable<FolderEntry> lost,
+        IEnumerable<(string Year, string Path, long Created)> found,
+        IReadOnlyCollection<(string OldYear, string OldPath, string NewYear, string NewPath)> movedFiles)
     {
         var olds = lost.ToList();
         var news = found.ToList();
-        var result = new List<(FolderEntry, int, string)>();
+        var result = new List<(FolderEntry, string, string)>();
         foreach (var (o, n) in UniquePairs(olds, o => o.DiskCreated != 0 ? (o.DiskCreated, 0L, "") : null, news, n => (n.Created, 0L, "")))
         {
             result.Add((o, n.Year, n.Path));
@@ -71,12 +71,12 @@ public static class MoveTracker
 
         foreach (var o in olds)
         {
-            var targets = new HashSet<(int, string)>();
+            var targets = new HashSet<(string, string)>();
             foreach (var m in movedFiles.Where(m => m.OldYear == o.Year && LibraryService.IsUnder(m.OldPath, o.Path)))
             {
                 var tail = m.OldPath.Substring(o.Path.Length); // "\sub\foto.jpg"
                 targets.Add(m.NewPath.Length > tail.Length && m.NewPath.EndsWith(tail, StringComparison.OrdinalIgnoreCase)
-                    ? (m.NewYear, m.NewPath[..^tail.Length].ToLowerInvariant()) : (0, ""));
+                    ? (m.NewYear, m.NewPath[..^tail.Length].ToLowerInvariant()) : ("", ""));
             }
             if (targets.Count != 1) continue;
             var (year, path) = targets.First();

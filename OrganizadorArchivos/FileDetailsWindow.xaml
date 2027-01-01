@@ -20,8 +20,10 @@
             </ScrollViewer>
         </Border>
 
-        <TextBlock Text="{local:T 'Year (folder where it will be stored)', 'Año (carpeta donde se guardará)'}" FontWeight="SemiBold" Margin="0,16,0,6"/>
-        <ComboBox x:Name="YearCombo" Width="140" HorizontalAlignment="Left" Padding="8,5"/>
+        <TextBlock Text="{local:T 'Folder where it will be stored', 'Carpeta donde se guardará'}" FontWeight="SemiBold" Margin="0,16,0,6"/>
+        <ComboBox x:Name="YearCombo" Width="280" HorizontalAlignment="Left" Padding="8,5" IsEditable="True" IsTextSearchEnabled="False"/>
+        <TextBlock x:Name="FolderHint" Text="{local:T 'Choose one, or type a new name to create it.', 'Elige una, o escribe un nombre nuevo para crearla.'}"
+                   Foreground="{DynamicResource Muted}" FontSize="12" TextWrapping="Wrap" Margin="0,4,0,0"/>
 
         <TextBlock Text="{local:T 'Tags', 'Etiquetas'}" FontWeight="SemiBold" Margin="0,16,0,2"/>
         <TextBlock x:Name="TagsHint" Foreground="{DynamicResource Muted}" FontSize="12" TextWrapping="Wrap"

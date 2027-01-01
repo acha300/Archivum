@@ -60,16 +60,30 @@ public partial class IdeasPanel : UserControl
     readonly ScaleTransform zoom = new();
     readonly TranslateTransform pan = new();
 
-    string? selectedNode;
+    /// <summary>Las ideas seleccionadas (Ctrl o Mayús + clic, o un recuadro con Ctrl o Mayús + arrastrar).</summary>
+    readonly HashSet<string> picked = new();
+    string? primary;
+    /// <summary>La idea principal de la selección (la que se ve en el panel lateral). Al asignarla queda solo ella seleccionada.</summary>
+    string? selectedNode
+    {
+        get => primary;
+        set { primary = value; picked.Clear(); if (value != null) picked.Add(value); }
+    }
     IdeaLink? selectedLink;
     NodeView? editing;
     bool dirty, viewReady;
 
-    enum DragKind { None, Pan, Move, Connect }
+    enum DragKind { None, Pan, Move, Connect, Box }
     DragKind drag;
     Point dragStart, dragOrigin;
     string? dragNode, dragBefore;
     bool dragMoved;
+    /// <summary>Las ideas que se mueven juntas y dónde estaban al empezar a arrastrar.</summary>
+    readonly Dictionary<string, Point> dragGroup = new();
+    /// <summary>Clic sin mover sobre una idea de un grupo: al soltar queda solo ella seleccionada.</summary>
+    bool dragCollapse;
+    /// <summary>Lo que ya estaba seleccionado al empezar el recuadro (el recuadro se suma a eso).</summary>
+    HashSet<string> boxBase = new();
     NodeView? connectTarget;
     Point rightClickAt;
 
@@ -110,6 +124,10 @@ public partial class IdeasPanel : UserControl
             else { CommitEdit(); Flush(); StopFloating(); }
         };
         Surface.SizeChanged += (_, _) => { if (IsVisible) EnsureView(); };
+        // Al cambiar el zoom, las ideas se vuelven a dibujar nítidas cuando se deja de girar la rueda
+        cacheTimer.Tick += (_, _) => UpdateCacheScale();
+        zoom.Changed += (_, _) => { cacheTimer.Stop(); cacheTimer.Start(); };
+        Loaded += (_, _) => UpdateCacheScale();
     }
 
     // ---------- Datos ----------
@@ -221,6 +239,8 @@ public partial class IdeasPanel : UserControl
         }
         foreach (var l in board.Links) AddLine(l);
         if (selectedLink != null && !board.Links.Contains(selectedLink)) selectedLink = null;
+        picked.RemoveWhere(id => !views.ContainsKey(id));
+        if (primary == null || !picked.Contains(primary)) primary = picked.FirstOrDefault();
         ShowSelection();
         EmptyHint.Visibility = board.Nodes.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         UpdateLines();
@@ -288,6 +308,8 @@ public partial class IdeasPanel : UserControl
 
         // Sombra suave debajo de la tarjeta: con la flotación parece que la idea está suspendida
         card.Effect = new DropShadowEffect { Color = Colors.Black, Direction = 270, ShadowDepth = 8, BlurRadius = 18, Opacity = ShadowOpacity };
+        // La idea (con su sombra) se dibuja una vez en una imagen; al flotar solo se mueve esa imagen
+        root.CacheMode = nodeCache;
 
         var v = new NodeView { Node = n, Root = root, Card = card, Halo = halo, Slot = slot, Text = text, Dot = dot };
         root.RenderTransform = v.Float;
@@ -303,9 +325,15 @@ public partial class IdeasPanel : UserControl
         root.MouseLeave += (_, _) => { if (selectedNode != n.Id) dot.Visibility = Visibility.Hidden; };
         root.MouseLeftButtonDown += (_, e) => Node_MouseLeftButtonDown(v, e);
         dot.MouseLeftButtonDown += (_, e) => Dot_MouseLeftButtonDown(v, e);
-        root.PreviewMouseRightButtonDown += (_, _) => { CommitEdit(); Select(n.Id, null); };
+        root.PreviewMouseRightButtonDown += (_, _) =>
+        {
+            CommitEdit();
+            if (picked.Count > 1 && picked.Contains(n.Id)) { primary = n.Id; ShowSelection(); } // el menú es para todo el grupo
+            else Select(n.Id, null);
+        };
         root.SizeChanged += (_, _) => UpdateLines();
-        root.ContextMenu = NodeMenu(v);
+        // El menú (con su cuadrícula de colores) se arma la primera vez que se abre, no al dibujar
+        root.ContextMenuOpening += (_, _) => root.ContextMenu ??= NodeMenu(v);
         return v;
     }
 
@@ -370,7 +398,7 @@ public partial class IdeasPanel : UserControl
             var swatch = new Grid { Width = 28, Height = 28, Background = Brushes.Transparent, Cursor = Cursors.Hand, ToolTip = hex };
             swatch.Children.Add(ring);
             swatch.Children.Add(new Ellipse { Width = 18, Height = 18, Fill = ColorUtil.ToBrush(hex) });
-            swatch.MouseLeftButtonUp += (_, _) => { menu.IsOpen = false; SetColor(v.Node.Id, hex); };
+            swatch.MouseLeftButtonUp += (_, _) => { menu.IsOpen = false; SetColor(Targets(v), hex); };
             rings.Add((hex, ring));
             grid.Children.Add(swatch);
         }
@@ -379,7 +407,7 @@ public partial class IdeasPanel : UserControl
         note.Click += (_, _) => WriteNote(v.Node.Id);
         var delete = new MenuItem { Header = L.T("Delete idea", "Eliminar idea"), InputGestureText = L.T("Del", "Supr"), Icon = Glyph("") };
         delete.SetResourceReference(ForegroundProperty, "Danger");
-        delete.Click += (_, _) => DeleteNode(v.Node.Id);
+        delete.Click += (_, _) => DeleteNodes(Targets(v));
         menu.Items.Add(rename);
         menu.Items.Add(colors);
         menu.Items.Add(note);
@@ -390,8 +418,11 @@ public partial class IdeasPanel : UserControl
             foreach (var (hex, ring) in rings)
                 ring.Visibility = string.Equals(hex, v.Node.Color, StringComparison.OrdinalIgnoreCase) ? Visibility.Visible : Visibility.Hidden;
             note.Header = v.Node.Note.Length == 0 ? L.T("Add a note", "Añadir nota") : L.T("Edit the note", "Editar la nota");
+            var group = Targets(v);
+            delete.Header = group.Count > 1 ? L.T($"Delete {group.Count} ideas", $"Eliminar {group.Count} ideas") : L.T("Delete idea", "Eliminar idea");
+            colors.Header = group.Count > 1 ? L.T($"Color ({group.Count} ideas)", $"Color ({group.Count} ideas)") : L.T("Color", "Color");
             // La última idea no se puede borrar
-            bool last = board.Nodes.Count <= 1;
+            bool last = group.Count >= board.Nodes.Count;
             delete.IsEnabled = !last;
             delete.ToolTip = last ? L.T("There is always at least one idea.", "Siempre queda al menos una idea.") : null;
             ToolTipService.SetShowOnDisabled(delete, true);
@@ -603,13 +634,15 @@ public partial class IdeasPanel : UserControl
     void Float_Frame(object? sender, EventArgs e)
     {
         var t = floatClock.Elapsed.TotalSeconds;
+        // Basta con unos 60 cuadros por segundo (las pantallas de 120 o 144 Hz pedirían el doble)
+        if (t - lastFrame < 1 / 62.0) return;
         var dt = Math.Clamp(t - lastFrame, 0, 0.1);
         lastFrame = t;
         Glide(dt);
         foreach (var v in views.Values)
         {
             // Quieta mientras se arrastra, se conecta o se escribe; más calmada con el mouse encima
-            var held = v == editing || (drag is DragKind.Move or DragKind.Connect && v.Node.Id == dragNode);
+            var held = v == editing || (drag == DragKind.Connect && v.Node.Id == dragNode) || (drag == DragKind.Move && dragGroup.ContainsKey(v.Node.Id));
             var target = held ? 0 : v.Root.IsMouseOver ? 0.35 : 1;
             v.Amp += (target - v.Amp) * Math.Min(1, dt * 6);
             ApplyFloat(v, t);
@@ -635,7 +668,7 @@ public partial class IdeasPanel : UserControl
         moveSamples.RemoveAll(s => t - s.T > 0.1); // solo los últimos 100 ms
     }
 
-    void Launch(NodeView v)
+    void Launch(List<NodeView> group)
     {
         if (!Inertia || moveSamples.Count < 2) return;
         var now = floatClock.Elapsed.TotalSeconds;
@@ -647,8 +680,7 @@ public partial class IdeasPanel : UserControl
         var speed = Math.Sqrt(vx * vx + vy * vy);
         if (speed < GlideMin * 4) return;
         if (speed > GlideMax) { vx *= GlideMax / speed; vy *= GlideMax / speed; }
-        v.VelX = vx;
-        v.VelY = vy;
+        foreach (var v in group) { v.VelX = vx; v.VelY = vy; } // el grupo sigue junto
     }
 
     void Glide(double dt)
@@ -697,12 +729,19 @@ public partial class IdeasPanel : UserControl
     {
         v.Float.X = Math.Round(FloatX * v.Amp * Math.Sin(t * 2 * Math.PI / PeriodX + v.PhaseX), 2);
         v.Float.Y = Math.Round(FloatY * v.Amp * Math.Sin(t * 2 * Math.PI / PeriodY + v.PhaseY), 2);
-        // Cuanto más arriba está, más lejos y difusa la sombra
-        if (v.Card.Effect is DropShadowEffect s)
-        {
-            s.ShadowDepth = 8 - v.Float.Y * 0.6;
-            s.BlurRadius = 18 - v.Float.Y * 0.8;
-        }
+        // La sombra no cambia al flotar: cambiarla obligaba a redibujar cada idea en cada cuadro
+    }
+
+    /// <summary>Imagen compartida por todas las ideas. Se dibuja a la escala del zoom para que el texto se vea nítido.</summary>
+    readonly BitmapCache nodeCache = new() { SnapsToDevicePixels = true };
+    readonly DispatcherTimer cacheTimer = new() { Interval = TimeSpan.FromMilliseconds(180) };
+
+    void UpdateCacheScale()
+    {
+        cacheTimer.Stop();
+        double dpi = PresentationSource.FromVisual(this)?.CompositionTarget?.TransformToDevice.M11 ?? 1;
+        var scale = Math.Round(Math.Clamp(zoom.ScaleX * dpi, 0.5, 4), 2);
+        if (nodeCache.RenderAtScale != scale) nodeCache.RenderAtScale = scale;
     }
 
     void Select(string? node, IdeaLink? link)
@@ -716,9 +755,9 @@ public partial class IdeasPanel : UserControl
     {
         foreach (var v in views.Values)
         {
-            bool on = v.Node.Id == selectedNode;
+            bool on = picked.Contains(v.Node.Id);
             v.Halo.Visibility = on ? Visibility.Visible : Visibility.Hidden;
-            v.Dot.Visibility = on || v.Root.IsMouseOver ? Visibility.Visible : Visibility.Hidden;
+            v.Dot.Visibility = v.Node.Id == selectedNode || v.Root.IsMouseOver ? Visibility.Visible : Visibility.Hidden;
             Panel.SetZIndex(v.Root, on ? 1 : 0);
             if (v == dropTarget) v.Halo.Visibility = Visibility.Visible;
         }
@@ -807,6 +846,29 @@ public partial class IdeasPanel : UserControl
         ShowToast(L.T($"“{n.Title}” deleted.", $"«{n.Title}» eliminada."), canUndo: true);
     }
 
+    /// <summary>Elimina varias ideas de una vez (se puede deshacer). Siempre queda al menos una.</summary>
+    void DeleteNodes(List<string> ids)
+    {
+        CommitEdit();
+        ids = ids.Where(id => board.Node(id) != null).Distinct().ToList();
+        if (ids.Count == 0) return;
+        if (ids.Count == 1) { DeleteNode(ids[0]); return; }
+        if (ids.Count >= board.Nodes.Count)
+        {
+            ShowToast(L.T("There is always at least one idea. Leave one unselected.",
+                          "Siempre queda al menos una idea. Deja una sin seleccionar."));
+            return;
+        }
+        var before = board.Snapshot();
+        board.Nodes.RemoveAll(n => ids.Contains(n.Id));
+        board.Links.RemoveAll(l => ids.Contains(l.From) || ids.Contains(l.To));
+        Remember(before);
+        selectedNode = null;
+        Rebuild();
+        MarkDirty();
+        ShowToast(L.T($"{ids.Count} ideas deleted.", $"{ids.Count} ideas eliminadas."), canUndo: true);
+    }
+
     void DeleteLink(IdeaLink l)
     {
         if (!board.Links.Contains(l)) return;
@@ -819,12 +881,17 @@ public partial class IdeasPanel : UserControl
         ShowToast(L.T("Connection removed.", "Conexión quitada."), canUndo: true);
     }
 
-    void SetColor(string id, string hex)
+    /// <summary>A qué ideas se aplica el menú de una idea: a todo el grupo si es parte de la selección.</summary>
+    List<string> Targets(NodeView v) => picked.Count > 1 && picked.Contains(v.Node.Id) ? picked.ToList() : new() { v.Node.Id };
+
+    void SetColor(string id, string hex) => SetColor(new List<string> { id }, hex);
+
+    void SetColor(List<string> ids, string hex)
     {
-        var n = board.Node(id);
-        if (n == null || n.Color == hex) return;
+        var nodes = ids.Select(board.Node).OfType<IdeaNode>().Where(n => n.Color != hex).ToList();
+        if (nodes.Count == 0) return;
         var before = board.Snapshot();
-        n.Color = hex;
+        foreach (var n in nodes) n.Color = hex;
         Remember(before);
         Rebuild();
         MarkDirty();
@@ -974,6 +1041,18 @@ public partial class IdeasPanel : UserControl
             AddNode(ToWorld(e.GetPosition(Surface)));
             return;
         }
+        if ((Keyboard.Modifiers & (ModifierKeys.Control | ModifierKeys.Shift)) != 0)
+        {
+            // Ctrl o Mayús + arrastrar en vacío: recuadro para seleccionar varias ideas
+            selectedLink = null;
+            boxBase = new HashSet<string>(picked);
+            if (TryFindResource("Accent") is SolidColorBrush accent) SelectBox.Fill = new SolidColorBrush(accent.Color) { Opacity = 0.12 };
+            SelectBox.Width = SelectBox.Height = 0;
+            drag = DragKind.Box;
+            dragStart = ToWorld(e.GetPosition(Surface));
+            Surface.CaptureMouse();
+            return;
+        }
         Select(null, null);
         StartPan(e);
     }
@@ -1012,26 +1091,101 @@ public partial class IdeasPanel : UserControl
         e.Handled = true;
         CommitEdit();
         Surface.Focus();
-        Select(v.Node.Id, null);
-        if (v.Gliding)
+        var id = v.Node.Id;
+        bool adding = (Keyboard.Modifiers & (ModifierKeys.Control | ModifierKeys.Shift)) != 0;
+        dragCollapse = false;
+        if (adding && e.ClickCount == 1)
         {
-            // Atraparla mientras se desliza: se queda donde está
-            v.VelX = v.VelY = 0;
-            v.Node.X = Math.Round(v.Node.X);
-            v.Node.Y = Math.Round(v.Node.Y);
-            Canvas.SetLeft(v.Root, v.Node.X);
-            Canvas.SetTop(v.Root, v.Node.Y);
-            MarkDirty();
+            // Ctrl o Mayús + clic: agrega o quita la idea de la selección
+            if (!TogglePick(id)) return;
         }
-        if (e.ClickCount == 2) { StartEdit(v.Node.Id); return; }
+        else if (picked.Count > 1 && picked.Contains(id) && e.ClickCount == 1)
+        {
+            // Agarrar una idea del grupo mueve todo el grupo
+            primary = id;
+            selectedLink = null;
+            dragCollapse = true;
+            ShowSelection();
+        }
+        else Select(id, null);
+        foreach (var g in GroupViews()) Catch(g);
+        if (e.ClickCount == 2) { StartEdit(id); return; }
+        BeginMove(v, ToWorld(e.GetPosition(Surface)));
+        Surface.CaptureMouse();
+    }
+
+    /// <summary>Agrega la idea a la selección o la quita. Devuelve si quedó seleccionada.</summary>
+    bool TogglePick(string id)
+    {
+        selectedLink = null;
+        if (picked.Remove(id))
+        {
+            if (primary == id) primary = picked.FirstOrDefault();
+            ShowSelection();
+            return false;
+        }
+        picked.Add(id);
+        primary = id;
+        ShowSelection();
+        return true;
+    }
+
+    /// <summary>Empieza a mover la idea (y las demás seleccionadas con ella).</summary>
+    void BeginMove(NodeView v, Point world)
+    {
         moveSamples.Clear();
         drag = DragKind.Move;
         dragNode = v.Node.Id;
-        dragStart = ToWorld(e.GetPosition(Surface));
+        dragStart = world;
         dragOrigin = new Point(v.Node.X, v.Node.Y);
+        dragGroup.Clear();
+        foreach (var g in GroupViews()) dragGroup[g.Node.Id] = new Point(g.Node.X, g.Node.Y);
+        dragGroup[v.Node.Id] = dragOrigin;
         dragBefore = board.Snapshot();
         dragMoved = false;
-        Surface.CaptureMouse();
+    }
+
+    void MoveTo(Point w)
+    {
+        SampleMove(w);
+        double dx = w.X - dragStart.X, dy = w.Y - dragStart.Y;
+        if (!dragMoved && Math.Abs(dx) + Math.Abs(dy) < 3 / zoom.ScaleX) return;
+        dragMoved = true;
+        foreach (var (id, origin) in dragGroup)
+        {
+            if (!views.TryGetValue(id, out var v)) continue;
+            v.Node.X = Math.Round(origin.X + dx);
+            v.Node.Y = Math.Round(origin.Y + dy);
+            Canvas.SetLeft(v.Root, v.Node.X);
+            Canvas.SetTop(v.Root, v.Node.Y);
+        }
+        UpdateLines();
+    }
+
+    /// <summary>Selecciona las ideas que toca el recuadro (sumadas a las que ya estaban).</summary>
+    void BoxSelect(Rect rect)
+    {
+        picked.Clear();
+        picked.UnionWith(boxBase);
+        foreach (var nv in views.Values)
+            if (rect.IntersectsWith(new Rect(nv.Node.X, nv.Node.Y, nv.Width, nv.Height))) picked.Add(nv.Node.Id);
+        if (primary == null || !picked.Contains(primary)) primary = picked.FirstOrDefault();
+        foreach (var nv in views.Values) nv.Halo.Visibility = picked.Contains(nv.Node.Id) ? Visibility.Visible : Visibility.Hidden;
+    }
+
+    /// <summary>Las ideas seleccionadas que están en el lienzo.</summary>
+    IEnumerable<NodeView> GroupViews() => picked.Select(id => views.GetValueOrDefault(id)).OfType<NodeView>().ToList();
+
+    /// <summary>Atrapar una idea mientras se desliza: se queda donde está.</summary>
+    void Catch(NodeView v)
+    {
+        if (!v.Gliding) return;
+        v.VelX = v.VelY = 0;
+        v.Node.X = Math.Round(v.Node.X);
+        v.Node.Y = Math.Round(v.Node.Y);
+        Canvas.SetLeft(v.Root, v.Node.X);
+        Canvas.SetTop(v.Root, v.Node.Y);
+        MarkDirty();
     }
 
     void Dot_MouseLeftButtonDown(NodeView v, MouseButtonEventArgs e)
@@ -1058,17 +1212,19 @@ public partial class IdeasPanel : UserControl
                 pan.X = dragOrigin.X + p.X - dragStart.X;
                 pan.Y = dragOrigin.Y + p.Y - dragStart.Y;
                 break;
-            case DragKind.Move when dragNode != null && views.TryGetValue(dragNode, out var v):
-                var w = ToWorld(e.GetPosition(Surface));
-                SampleMove(w);
-                double dx = w.X - dragStart.X, dy = w.Y - dragStart.Y;
-                if (!dragMoved && Math.Abs(dx) + Math.Abs(dy) < 3 / zoom.ScaleX) return;
-                dragMoved = true;
-                v.Node.X = Math.Round(dragOrigin.X + dx);
-                v.Node.Y = Math.Round(dragOrigin.Y + dy);
-                Canvas.SetLeft(v.Root, v.Node.X);
-                Canvas.SetTop(v.Root, v.Node.Y);
-                UpdateLines();
+            case DragKind.Move when dragNode != null:
+                MoveTo(ToWorld(e.GetPosition(Surface)));
+                break;
+            case DragKind.Box:
+                var b = ToWorld(e.GetPosition(Surface));
+                var rect = new Rect(dragStart, b);
+                Canvas.SetLeft(SelectBox, rect.X);
+                Canvas.SetTop(SelectBox, rect.Y);
+                SelectBox.Width = rect.Width;
+                SelectBox.Height = rect.Height;
+                SelectBox.StrokeThickness = 1.5 / zoom.ScaleX;
+                SelectBox.Visibility = Visibility.Visible;
+                BoxSelect(rect);
                 break;
             case DragKind.Connect:
                 var at = ToWorld(e.GetPosition(Surface));
@@ -1076,7 +1232,7 @@ public partial class IdeasPanel : UserControl
                 if (target?.Node.Id == dragNode) target = null;
                 if (target != connectTarget)
                 {
-                    if (connectTarget != null && connectTarget.Node.Id != selectedNode) connectTarget.Halo.Visibility = Visibility.Hidden;
+                    if (connectTarget != null && !picked.Contains(connectTarget.Node.Id)) connectTarget.Halo.Visibility = Visibility.Hidden;
                     connectTarget = target;
                     if (target != null) target.Halo.Visibility = Visibility.Visible;
                 }
@@ -1100,7 +1256,13 @@ public partial class IdeasPanel : UserControl
             case DragKind.Move when dragMoved && dragBefore != null:
                 Remember(dragBefore);
                 MarkDirty();
-                if (dragNode != null && views.TryGetValue(dragNode, out var moved)) Launch(moved);
+                Launch(dragGroup.Keys.Select(id => views.GetValueOrDefault(id)).OfType<NodeView>().ToList());
+                break;
+            case DragKind.Move when dragCollapse && dragNode != null:
+                Select(dragNode, null); // clic sin mover sobre una idea del grupo: queda solo ella
+                break;
+            case DragKind.Box:
+                ShowSelection();
                 break;
             case DragKind.Connect when dragNode != null:
                 var target = NodeAt(at);
@@ -1124,6 +1286,7 @@ public partial class IdeasPanel : UserControl
         if (was != DragKind.None && Surface.IsMouseCaptured) Surface.ReleaseMouseCapture();
         Surface.Cursor = null;
         TempLine.Visibility = Visibility.Collapsed;
+        SelectBox.Visibility = Visibility.Collapsed;
         connectTarget = null;
         ShowSelection();
     }
@@ -1231,8 +1394,8 @@ public partial class IdeasPanel : UserControl
         book.Boards.SelectMany(b => b.Nodes).OrderBy(n => n.Title, StringComparer.CurrentCultureIgnoreCase).ToList();
 
     /// <summary>Las ideas de cada pestaña (en el orden de las pestañas), cada grupo por nombre.</summary>
-    public List<(string Tab, List<IdeaNode> Ideas)> IdeasByTab() =>
-        book.Boards.Select(b => (b.Name, b.Nodes.OrderBy(n => n.Title, StringComparer.CurrentCultureIgnoreCase).ToList())).ToList();
+    public List<(string TabId, string Tab, List<IdeaNode> Ideas)> IdeasByTab() =>
+        book.Boards.Select(b => (b.Id.ToString(), b.Name, b.Nodes.OrderBy(n => n.Title, StringComparer.CurrentCultureIgnoreCase).ToList())).ToList();
 
     public int TabCount => book.Boards.Count;
 
@@ -1292,8 +1455,11 @@ public partial class IdeasPanel : UserControl
 
     /// <summary>Crea una idea nueva con esos archivos en el centro de la vista y deja escribir su nombre.
     /// Se llama justo después de mostrar el panel: espera a que el lienzo tenga tamaño.</summary>
-    public void NewIdeaWithFiles(List<string> fileIds) => Dispatcher.BeginInvoke(() =>
+    public void NewIdeaWithFiles(List<string> fileIds, string? tabId = null) => Dispatcher.BeginInvoke(() =>
     {
+        CommitEdit();
+        // En la pestaña elegida (si sigue existiendo); si no, en la que está abierta
+        if (tabId != null && book.Boards.FirstOrDefault(b => b.Id.ToString() == tabId) is { } tab) SwitchTo(tab);
         UpdateLayout();
         EnsureView();
         AddNode(VisibleCenter, null, fileIds);
@@ -1320,7 +1486,7 @@ public partial class IdeasPanel : UserControl
     public static string WhereText(FileEntry f)
     {
         var dir = System.IO.Path.GetDirectoryName(f.FileName) ?? "";
-        var where = dir.Length == 0 ? f.Year.ToString() : $"{f.Year} › {dir.Replace("\\", " › ")}";
+        var where = dir.Length == 0 ? f.Year : $"{f.Year} › {dir.Replace("\\", " › ")}";
         return f.Archived ? where + L.T(" · archived", " · archivado") : where;
     }
 
@@ -1520,7 +1686,14 @@ public partial class IdeasPanel : UserControl
             case Key.Z when ctrl: Undo(); break;
             case Key.Y when ctrl: Redo(); break;
             case Key.Z when mods == (ModifierKeys.Control | ModifierKeys.Shift): Redo(); break;
-            case Key.Delete when selectedNode != null: DeleteNode(selectedNode); break;
+            case Key.Delete when selectedNode != null: DeleteNodes(picked.ToList()); break;
+            case Key.A when ctrl:
+                // Seleccionar todas las ideas de la pestaña
+                selectedLink = null;
+                picked.UnionWith(views.Keys);
+                primary ??= picked.FirstOrDefault();
+                ShowSelection();
+                break;
             case Key.Delete when selectedLink != null: DeleteLink(selectedLink); break;
             case Key.F2 or Key.Enter when selectedNode != null: StartEdit(selectedNode); break;
             case Key.Escape: Select(null, null); break;

@@ -4,13 +4,14 @@ using System.Windows.Input;
 
 namespace OrganizadorArchivos;
 
-/// <summary>Ventana para elegir año y etiquetas (al subir o al editar).</summary>
+/// <summary>Ventana para elegir carpeta y etiquetas (al subir o al editar).</summary>
 public partial class FileDetailsWindow : Window
 {
     readonly LibraryService svc;
     readonly ObservableCollection<TagChoice> choices;
 
-    public int SelectedYear { get; private set; }
+    /// <summary>La carpeta elegida (si se escribió un nombre nuevo, ya está creada). "" = dejar cada cosa donde está.</summary>
+    public string SelectedYear { get; private set; } = "";
     public List<string> SelectedTagIds { get; private set; } = new();
     /// <summary>Al subir: quitar los originales de donde estaban.</summary>
     public bool MoveOriginals => MoveBox.IsChecked == true;
@@ -22,9 +23,9 @@ public partial class FileDetailsWindow : Window
         MoveBox.IsChecked = isChecked;
     }
 
-    public FileDetailsWindow(LibraryService svc, IList<string> fileNames, int? year,
+    public FileDetailsWindow(LibraryService svc, IList<string> fileNames, string? year,
         IEnumerable<string> preselectedTagIds, string title, string okText, int? fileCount = null,
-        string? countUnit = null, string? tagsHint = null, bool confirmed = false, bool onlyFolders = false)
+        string? countUnit = null, string? tagsHint = null, bool confirmed = false, bool onlyFolders = false, bool severalFolders = false)
     {
         InitializeComponent();
         this.svc = svc;
@@ -42,10 +43,12 @@ public partial class FileDetailsWindow : Window
         FilesText.Text = string.Join("\n", fileNames);
         OkButton.Content = okText;
 
-        var years = svc.Data.Years.OrderBy(y => y).ToList();
+        var years = svc.MainFolders();
         YearCombo.ItemsSource = years;
-        int now = DateTime.Now.Year;
-        YearCombo.SelectedItem = year ?? (years.Contains(now) ? now : years.Max());
+        this.severalFolders = severalFolders;
+        if (severalFolders) FolderHint.Text = L.T("They are in several folders. Leave it empty to keep each one where it is, or choose one to move them all there.",
+                                                  "Están en varias carpetas. Déjalo vacío para que cada uno siga donde está, o elige una para moverlos todos ahí.");
+        else YearCombo.SelectedItem = year ?? svc.FindMainFolder(DateTime.Now.Year.ToString()) ?? years[^1];
 
         var pre = preselectedTagIds.ToHashSet();
         choices = new ObservableCollection<TagChoice>(svc.Data.Tags
@@ -63,6 +66,8 @@ public partial class FileDetailsWindow : Window
     readonly bool confirmed;
     /// <summary>Solo se editan carpetas: «Favorito» no se puede poner.</summary>
     readonly bool onlyFolders;
+    /// <summary>Lo que se edita está en carpetas distintas: se puede dejar sin elegir para no mover nada.</summary>
+    readonly bool severalFolders;
     bool normalizing;
 
     void Choice_Changed(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
@@ -129,14 +134,23 @@ public partial class FileDetailsWindow : Window
 
     void Ok_Click(object sender, RoutedEventArgs e)
     {
-        if (YearCombo.SelectedItem is not int y)
+        var name = LibraryService.CleanName(YearCombo.Text);
+        var folder = severalFolders && name.Length == 0 ? "" : svc.FindMainFolder(name);
+        if (folder == null)
         {
-            AppDialog.Show(this, L.T("Choose a year.", "Elige un año."), Title, MessageBoxButton.OK, MessageBoxImage.Information);
-            return;
+            // Nombre nuevo: se crea la carpeta
+            var problem = LibraryService.CheckName(svc.Root, "", name);
+            try { if (problem == null) svc.AddYear(folder = name); }
+            catch (Exception ex) { problem = ex.Explain(); }
+            if (problem != null)
+            {
+                AppDialog.Show(this, problem, L.T("Folder", "Carpeta"), MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
         }
         if (NewTagBox.Text.Trim().Length > 0) AddTag(); // etiqueta escrita pero sin pulsar "Crear"
 
-        SelectedYear = y;
+        SelectedYear = folder!;
         SelectedTagIds = choices.Where(c => c.IsChecked).Select(c => c.FileTag.Id).ToList();
         DialogResult = true;
     }

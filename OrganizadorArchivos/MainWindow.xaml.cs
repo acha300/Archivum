@@ -37,8 +37,8 @@ public partial class MainWindow : Window
     }
 
     /// <summary>
-    /// Reparte el ancho de la lista entre las columnas: las fijas (Año, Agregado, Tamaño) quedan igual
-    /// y el espacio sobrante va a Nombre, Carpeta y sobre todo a Etiquetas, para que con la ventana
+    /// Reparte el ancho de la lista entre las columnas: las fijas (Agregado, Tamaño) quedan igual
+    /// y el espacio sobrante va a Nombre, Carpeta, Subcarpeta y sobre todo a Etiquetas, para que con la ventana
     /// grande se vean las etiquetas con nombre y con la ventana chica pasen a círculos.
     /// </summary>
     void FileList_SizeChanged(object sender, SizeChangedEventArgs e)
@@ -47,8 +47,8 @@ public partial class MainWindow : Window
         // Ancho mínimo de cada columna y qué parte del sobrante recibe
         (GridViewColumn col, double min, double share)[] cols =
         {
-            (ColName, 220, 0.30), (ColFolder, 100, 0.15), (ColYear, 50, 0),
-            (ColTags, 150, 0.55), (ColDate, 136, 0), (ColSize, 76, 0),
+            (ColName, 220, 0.30), (ColYear, 90, 0.10), (ColFolder, 90, 0.13),
+            (ColTags, 150, 0.47), (ColDate, 136, 0), (ColSize, 76, 0),
         };
         double available = FileList.ActualWidth - 26; // barra de desplazamiento y márgenes de la fila
         double minTotal = cols.Sum(c => c.min);
@@ -162,7 +162,7 @@ public partial class MainWindow : Window
         {
             AppDialog.Show(this,
                 L.T("Welcome!\n\nChoose the folder where your files will be stored: it can be one you already have or a new one, with any name you like.\n", "¡Bienvenido!\n\nElige la carpeta donde se guardarán tus archivos: puede ser una que ya tengas o una nueva, con el nombre que quieras.\n") +
-                L.T($"Inside it, files are organized by year (for example, {DateTime.Now.Year}).", $"Dentro se organizan por año (por ejemplo, {DateTime.Now.Year})."),
+                L.T("Inside it, files are organized in folders that you name yourself (for example, “Photos” or “Work”).", "Dentro se organizan en carpetas con el nombre que tú escribas (por ejemplo, «Fotos» o «Trabajo»)."),
                 "Archivum", MessageBoxButton.OK, MessageBoxImage.Information);
             root = PickFolder(firstTime: true);
             if (root == null) { Close(); return; }
@@ -206,7 +206,7 @@ public partial class MainWindow : Window
                 L.T("Main folder", "Carpeta principal"), MessageBoxButton.OKCancel, MessageBoxImage.Information, L.T($"Create “{name}”", $"Crear «{name}»"), L.T("Cancel", "Cancelar")) == MessageBoxResult.OK ? inside : null;
 
         var note = Directory.EnumerateFileSystemEntries(chosen).Any()
-            ? L.T("\n\nWhat is already there will not be moved or deleted. The app only shows what is in year folders (such as “2026”); you can add the rest whenever you want.", "\n\nLo que ya tiene no se mueve ni se borra. En la app solo verás lo que esté en carpetas de año (como «2026»); lo demás puedes subirlo cuando quieras.")
+            ? L.T("\n\nWhat is already there will not be moved or deleted. Its folders will appear in the app; loose files that are not in any folder will not, but you can add them whenever you want.", "\n\nLo que ya tiene no se mueve ni se borra. Sus carpetas aparecerán en la app; los archivos sueltos que no estén en ninguna carpeta no, pero puedes subirlos cuando quieras.")
             : "";
         return AppDialog.Show(this, L.T($"{chosen}\n\nUse this as the main folder, or create a folder named “{name}” inside it?{note}", $"{chosen}\n\n¿Usar esta carpeta como principal, o crear una carpeta «{name}» dentro de ella?{note}"),
                 L.T("Main folder", "Carpeta principal"), MessageBoxButton.YesNoCancel, MessageBoxImage.Question, L.T("Use this folder", "Usar esta carpeta"), L.T($"Create “{name}”", $"Crear «{name}»")) switch
@@ -260,7 +260,7 @@ public partial class MainWindow : Window
 
     /// <summary>
     /// Vigila la carpeta principal: si copias, borras o renombras carpetas o archivos dentro de
-    /// los años desde el Explorador, la lista se actualiza sola (sin cerrar la app).
+    /// ella desde el Explorador, la lista se actualiza sola (sin cerrar la app).
     /// </summary>
     void WatchFolder(string root)
     {
@@ -291,8 +291,8 @@ public partial class MainWindow : Window
         // El archivo de datos de la propia app no cuenta
         if (path != null && Path.GetFileName(path).Equals(LibraryService.DataFileName, StringComparison.OrdinalIgnoreCase)) return;
         if (path != null && Path.GetFileName(path).EndsWith(".tmp", StringComparison.OrdinalIgnoreCase)) return;
-        // Tampoco lo que esté en la carpeta principal fuera de los años (no es parte de la biblioteca)
-        if (path != null && svc != null && !svc.IsInLibrary(path)) return;
+        // Tampoco los archivos sueltos de la carpeta principal (no son parte de la biblioteca)
+        if (path != null && svc != null && !svc.AffectsLibrary(path)) return;
         // Se espera un momento a que termine de copiarse todo antes de actualizar
         Dispatcher.BeginInvoke(() => { diskTimer!.Stop(); diskTimer.Start(); });
     }
@@ -401,8 +401,9 @@ public partial class MainWindow : Window
         if (svc == null) return;
 
         var selectedYear = (YearList.SelectedItem as YearItem)?.Year;
-        var years = new List<YearItem> { new(null, L.T("All years", "Todos los años")) };
-        years.AddRange(svc.Data.Years.OrderBy(y => y).Select(y => new YearItem(y, y.ToString())));
+        var years = new List<YearItem> { new(null, L.T("All folders", "Todas las carpetas")) };
+        years.AddRange(svc.MainFolders().Select(y => new YearItem(y, y)));
+        UpdateFolderSizes(years);
         reloadingSidebar = true;
         YearList.ItemsSource = years;
         YearList.SelectedItem = years.FirstOrDefault(y => y.Year == selectedYear) ?? years[0];
@@ -419,12 +420,12 @@ public partial class MainWindow : Window
         UpdateFavoritesButton();
     }
 
-    // Dónde está parado el usuario: año (null = todos) y subcarpeta dentro del año ("" = raíz del año)
-    int? locYear;
+    // Dónde está parado el usuario: carpeta principal (null = todas) y subcarpeta dentro de ella ("" = su raíz)
+    string? locYear;
     string locPath = "";
     bool reloadingSidebar;
 
-    static string FolderKey(int year, string path) => $"{year}|{path.ToLowerInvariant()}";
+    static string FolderKey(string year, string path) => $"{year}|{path.ToLowerInvariant()}";
 
     void Refresh()
     {
@@ -432,7 +433,8 @@ public partial class MainWindow : Window
         UpdateFavoritesButton();
 
         // Si la carpeta actual ya no existe (se borró o movió), subir hasta una que exista
-        if (locYear is int ly)
+        if (locYear != null && !svc.Data.Years.Contains(locYear)) locYear = null;
+        if (locYear is string ly)
             while (locPath.Length > 0 && !Directory.Exists(svc.FolderFullPath(ly, locPath)))
                 locPath = Path.GetDirectoryName(locPath) ?? "";
         else locPath = "";
@@ -463,13 +465,13 @@ public partial class MainWindow : Window
             }
         var folderInfo = svc.Data.Folders.GroupBy(f => FolderKey(f.Year, f.Path)).ToDictionary(g => g.Key, g => g.First());
 
-        bool FolderIsNew(int y, string path) =>
+        bool FolderIsNew(string y, string path) =>
             folderInfo.GetValueOrDefault(FolderKey(y, path)) is not { TagIds.Count: > 0, Pending: false };
 
         // Los archivados no salen en ninguna vista ni búsqueda, salvo con «Incluir archivados»
         bool Shown(FileEntry f) => includeArchived || !f.Archived;
 
-        // Cuántos elementos hay en «Nuevos» (en todos los años), para el botón de arriba
+        // Cuántos elementos hay en «Nuevos» (en todas las carpetas), para el botón de arriba
         int newCount = svc.Data.Files.Count(f => IsNewFile(f) && Shown(f))
             + svc.Data.Years.Sum(y => svc.SubFolders(y, "", recursive: false).Count(p => FolderIsNew(y, p)));
         // Contador en una burbuja al lado de «Nuevos»
@@ -488,13 +490,13 @@ public partial class MainWindow : Window
             NewBadgeText.Foreground = System.Windows.Media.Brushes.White;
         }
 
-        var years = locYear is int y0 ? new List<int> { y0 } : svc.Data.Years.OrderBy(y => y).ToList();
+        var years = locYear is string y0 ? new List<string> { y0 } : svc.MainFolders();
         var folderRows = new List<FileRow>();
         var fileRows = new List<FileRow>();
 
         if (showNew)
         {
-            // «Nuevos»: lo que se subió y todavía no se confirmó (carpetas principales y archivos de cada año).
+            // «Nuevos»: lo que se subió y todavía no se confirmó (lo que está directamente en cada carpeta principal).
             // Lo que ya tiene etiquetas se queda aquí hasta pulsar «Confirmar».
             locPath = "";
             foreach (var y in years)
@@ -631,13 +633,13 @@ public partial class MainWindow : Window
     bool showNew;
     bool refreshingSelection;
 
-    static string StayKey(int year, bool isFolder, string path) => $"{(isFolder ? 'd' : 'f')}|{year}|{path.ToLowerInvariant()}";
+    static string StayKey(string year, bool isFolder, string path) => $"{(isFolder ? 'd' : 'f')}|{year}|{path.ToLowerInvariant()}";
     static string StayKey(FileRow r) => StayKey(r.Year, r.IsFolder, r.RelativePath);
 
     /// <summary>Archivo sin etiquetas o sin confirmar, esté suelto o dentro de una carpeta.</summary>
     static bool IsNewFile(FileEntry f) => f.TagIds.Count == 0 || f.Pending;
 
-    /// <summary>¿Está en «Nuevos»? Archivo sin confirmar, o carpeta principal (directa del año) sin confirmar.</summary>
+    /// <summary>¿Está en «Nuevos»? Archivo sin confirmar, o carpeta (directamente en una principal) sin confirmar.</summary>
     bool IsNewRow(FileRow r)
     {
         if (!r.IsFolder) return IsNewFile(r.Entry!);
@@ -713,22 +715,22 @@ public partial class MainWindow : Window
 
     void UpdateBreadcrumb()
     {
-        var crumbs = new List<(string Label, int? Year, string Path)>();
-        int? sidebarYear = (YearList.SelectedItem as YearItem)?.Year;
+        var crumbs = new List<(string Label, string? Year, string Path)>();
+        string? sidebarYear = (YearList.SelectedItem as YearItem)?.Year;
         if (showNew)
         {
             Breadcrumb.ItemsSource = new List<Crumb>
             {
-                new(sidebarYear?.ToString() ?? L.T("All years", "Todos los años"), sidebarYear, "", true, false),
+                new(sidebarYear ?? L.T("All folders", "Todas las carpetas"), sidebarYear, "", true, false),
                 new(L.T("New", "Nuevos"), sidebarYear, "", false, true),
             };
             BackButton.IsEnabled = true;
             return;
         }
-        if (sidebarYear == null) crumbs.Add((L.T("All years", "Todos los años"), null, ""));
-        if (locYear is int y)
+        if (sidebarYear == null) crumbs.Add((L.T("All folders", "Todas las carpetas"), null, ""));
+        if (locYear is string y)
         {
-            crumbs.Add((y.ToString(), y, ""));
+            crumbs.Add((y, y, ""));
             var acc = "";
             foreach (var part in locPath.Split(Path.DirectorySeparatorChar, StringSplitOptions.RemoveEmptyEntries))
             {
@@ -744,7 +746,7 @@ public partial class MainWindow : Window
 
     bool CanGoUp() => locPath.Length > 0 || (locYear != null && (YearList.SelectedItem as YearItem)?.Year == null);
 
-    void NavigateTo(int? year, string path)
+    void NavigateTo(string? year, string path)
     {
         showNew = false; // ir a una carpeta sale de «Nuevos»
         locYear = year;
@@ -792,7 +794,7 @@ public partial class MainWindow : Window
     {
         if (reloadingSidebar) return;
         ShowFiles();
-        // Al elegir un año en la barra lateral se vuelve a la raíz de ese año
+        // Al elegir una carpeta en la barra lateral se vuelve a su raíz
         locYear = (YearList.SelectedItem as YearItem)?.Year;
         locPath = "";
         Refresh();
@@ -814,19 +816,153 @@ public partial class MainWindow : Window
         Refresh();
     }
 
+    // ---------- Carpetas principales (barra lateral) ----------
+
+    /// <summary>Crea una carpeta con el nombre que se escriba y entra en ella.</summary>
     void AddYear_Click(object sender, RoutedEventArgs e)
     {
         if (svc == null) return;
-        int next = svc.Data.Years.Count == 0 ? DateTime.Now.Year : svc.Data.Years.Max() + 1;
-        if (AppDialog.Show(this, L.T($"Add the year {next}?\nThe folder “{next}” will be created.", $"¿Agregar el año {next}?\nSe creará la carpeta «{next}»."), L.T("Add year", "Agregar año"),
-                MessageBoxButton.YesNo, MessageBoxImage.Question, L.T("Add", "Agregar"), L.T("Cancel", "Cancelar")) != MessageBoxResult.Yes) return;
+        var root = svc.Root;
+        var dlg = RenameWindow.ForNewFolder(n => LibraryService.CheckName(root, "", n));
+        dlg.Owner = this;
+        if (dlg.ShowDialog() != true) return;
         try
         {
-            svc.AddYear(next);
+            svc.AddYear(dlg.NewName);
             svc.Save();
         }
-        catch (Exception ex) { ShowError(L.T("The year could not be added.", "No se pudo agregar el año."), ex); }
+        catch (Exception ex) { ShowError(L.T("The folder could not be created.", "No se pudo crear la carpeta."), ex); }
         ReloadSidebar();
+        SelectMainFolder(dlg.NewName);
+    }
+
+    void SelectMainFolder(string name)
+    {
+        if (YearList.Items.Cast<YearItem>().FirstOrDefault(y => y.Year == name) is { } item) YearList.SelectedItem = item;
+    }
+
+    /// <summary>«Todas las carpetas» no es una carpeta: no tiene menú.</summary>
+    void YearList_ContextMenuOpening(object sender, ContextMenuEventArgs e)
+    {
+        if ((e.OriginalSource as FrameworkElement)?.DataContext is not YearItem { Year: not null } item) { e.Handled = true; return; }
+        YearList.SelectedItem = item;
+    }
+
+    void RenameYear_Click(object sender, RoutedEventArgs e)
+    {
+        if (YearList.SelectedItem is YearItem { Year: { } name }) RenameMainFolder(name);
+    }
+
+    void RenameMainFolder(string name)
+    {
+        if (svc == null) return;
+        var root = svc.Root;
+        var dlg = new RenameWindow(name, true, n => LibraryService.CheckName(root, name, n)) { Owner = this };
+        if (dlg.ShowDialog() != true) return;
+        ApplyMainFolderName(name, dlg.NewName);
+    }
+
+    void ApplyMainFolderName(string name, string newName)
+    {
+        SaveNote();
+        StopHashing(); // que no quede ningún archivo de la carpeta abierto
+        Preview.Release();
+        bool done = false;
+        try
+        {
+            svc!.RenameMainFolder(name, newName);
+            done = true;
+        }
+        catch (Exception ex) { ShowError(L.T($"“{name}” could not be renamed.", $"No se pudo cambiar el nombre de «{name}»."), ex); }
+        if (done && folderSizes.Remove(name, out var size)) folderSizes[newName] = size;
+        SaveAndRefresh();
+        if (done) SelectMainFolder(newName);
+        StartHashing();
+    }
+
+    void DeleteYear_Click(object sender, RoutedEventArgs e)
+    {
+        if (svc == null || YearList.SelectedItem is not YearItem { Year: { } name }) return;
+        var dlg = RenameWindow.ForDelete(name, DeleteInfo(name));
+        dlg.Owner = this;
+        if (dlg.ShowDialog() == true) DeleteMainFolder(name);
+    }
+
+    string DeleteInfo(string name)
+    {
+        int files = svc!.Data.Files.Count(f => f.Year == name);
+        var size = folderSizes.TryGetValue(name, out var s) ? $" ({FileRow.FormatSize(s)})" : "";
+        return files == 0
+            ? L.T("It has no files. It will be sent to the Recycle Bin.", "No tiene archivos. Se enviará a la papelera de reciclaje.")
+            : L.T($"It will be sent to the Recycle Bin with everything inside it: {files} {(files == 1 ? "file" : "files")}{size}.", $"Se enviará a la papelera de reciclaje con todo lo que tiene adentro: {files} {(files == 1 ? "archivo" : "archivos")}{size}.");
+    }
+
+    void DeleteMainFolder(string name)
+    {
+        SaveNote();
+        StopHashing(); // que no quede ningún archivo de la carpeta abierto
+        sizesCancel?.Cancel();
+        Preview.Release();
+        bool done = false;
+        try
+        {
+            svc!.DeleteMainFolder(name);
+            done = true;
+        }
+        catch (Exception ex) { ShowError(L.T($"“{name}” could not be deleted. One of its files may be open in another program.", $"No se pudo eliminar «{name}». Puede que alguno de sus archivos esté abierto en otro programa."), ex); }
+        if (done) folderSizes.Remove(name);
+        SaveAndRefresh();
+        UpdateDupsBadge();
+        StartHashing();
+        if (done) StatusText.Text = L.T($"“{name}” was sent to the Recycle Bin.", $"«{name}» se envió a la papelera de reciclaje.");
+    }
+
+    void ShowYear_Click(object sender, RoutedEventArgs e)
+    {
+        if (svc == null || YearList.SelectedItem is not YearItem { Year: { } name }) return;
+        try { Process.Start(new ProcessStartInfo(svc.YearFolder(name)) { UseShellExecute = true }); }
+        catch (Exception ex) { ShowError(L.T("The folder could not be opened.", "No se pudo abrir la carpeta."), ex); }
+    }
+
+    /// <summary>Lo último que se supo que pesa cada carpeta: se muestra mientras se vuelve a sumar.</summary>
+    readonly Dictionary<string, long> folderSizes = new();
+    string? folderSizesRoot;
+    CancellationTokenSource? sizesCancel;
+
+    /// <summary>Suma en segundo plano lo que pesa cada carpeta y lo pone al lado de su nombre.</summary>
+    async void UpdateFolderSizes(List<YearItem> items)
+    {
+        sizesCancel?.Cancel();
+        var cancel = sizesCancel = new CancellationTokenSource();
+        if (folderSizesRoot != svc!.Root) { folderSizes.Clear(); folderSizesRoot = svc.Root; }
+
+        void Show()
+        {
+            foreach (var i in items.Where(i => i.Year != null && folderSizes.ContainsKey(i.Year)))
+                i.SizeText = FileRow.FormatSize(folderSizes[i.Year!]);
+            // El total, solo cuando se conocen todas
+            if (items.All(i => i.Year == null || folderSizes.ContainsKey(i.Year)))
+                items[0].SizeText = FileRow.FormatSize(items.Where(i => i.Year != null).Sum(i => folderSizes[i.Year!]));
+        }
+
+        Show();
+        try
+        {
+            await Task.Delay(300, cancel.Token); // varios cambios seguidos se suman una sola vez
+            foreach (var name in items.Select(i => i.Year).OfType<string>())
+            {
+                var dir = svc.YearFolder(name);
+                long? size = await Task.Run(() =>
+                {
+                    try { return (long?)LibraryService.FolderSize(dir, cancel.Token); }
+                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return null; } // cambió mientras se sumaba
+                });
+                if (cancel.IsCancellationRequested) return;
+                if (size is { } s) folderSizes[name] = s;
+                Show();
+            }
+        }
+        catch (OperationCanceledException) { /* ya hay otra suma más nueva */ }
     }
 
     // ---------- Subir archivos ----------
@@ -903,7 +1039,7 @@ public partial class MainWindow : Window
         var inside = folders.Where(lib.IsInLibrary).ToList();
         if (inside.Count > 0)
         {
-            AppDialog.Show(this, L.T($"You cannot add the folder “{Path.GetFileName(lib.Root)}” or anything already inside its years.", $"No se puede subir la carpeta «{Path.GetFileName(lib.Root)}» ni algo que ya esté en sus años."),
+            AppDialog.Show(this, L.T($"You cannot add the folder “{Path.GetFileName(lib.Root)}” or anything already inside its folders.", $"No se puede subir la carpeta «{Path.GetFileName(lib.Root)}» ni algo que ya esté en sus carpetas."),
                 L.T("Add", "Subir"), MessageBoxButton.OK, MessageBoxImage.Information);
             folders = folders.Except(inside).ToList();
         }
@@ -931,7 +1067,7 @@ public partial class MainWindow : Window
             var title = folders.Count > 0 ? L.T("Add folder", "Subir carpeta") : L.T("Add files", "Subir archivos");
 
             SetBusy(false);
-            int? defaultYear = locYear ?? (YearList.SelectedItem as YearItem)?.Year;
+            string? defaultYear = locYear ?? (YearList.SelectedItem as YearItem)?.Year;
             string? hint = folders.Count == 0 ? null
                 : files.Count == 0 ? L.T("Tags are applied to the folder, not to each file inside.", "Las etiquetas se ponen a la carpeta, no a cada archivo de adentro.")
                 : L.T("Tags are applied to each folder and each loose file, not to the files inside the folders.", "Las etiquetas se ponen a cada carpeta y a cada archivo suelto, no a los archivos dentro de las carpetas.");
@@ -939,7 +1075,7 @@ public partial class MainWindow : Window
                 tagsHint: hint, onlyFolders: files.Count == 0) { Owner = this };
             if (canMove) dlg.OfferMove(moveByDefault);
             if (dlg.ShowDialog() != true) return;
-            int year = dlg.SelectedYear;
+            string year = dlg.SelectedYear;
             var tagIds = dlg.SelectedTagIds;
             bool move = canMove && dlg.MoveOriginals;
 
@@ -1051,7 +1187,7 @@ public partial class MainWindow : Window
         else if (FilesView.IsVisible)
         {
             if (focus is TextBoxBase && focus != SearchBox) return; // escribiendo una nota o una etiqueta
-            // Dentro de la lista (o en los años, si se llegó con Tab) Windows ya lo hace solo
+            // Dentro de la lista (o en las carpetas, si se llegó con Tab) Windows ya lo hace solo
             if (focus is ListBoxItem || focus == YearList) return;
             e.Handled = MoveInList(dir);
         }
@@ -1072,7 +1208,7 @@ public partial class MainWindow : Window
         return true;
     }
 
-    /// <summary>Tras elegir un año con el mouse, las flechas pasan a la lista de archivos.</summary>
+    /// <summary>Tras elegir una carpeta con el mouse, las flechas pasan a la lista de archivos.</summary>
     void YearList_PreviewMouseLeftButtonUp(object sender, MouseButtonEventArgs e) =>
         Dispatcher.BeginInvoke(() => { if (FilesView.IsVisible) FileList.Focus(); });
 
@@ -1164,14 +1300,14 @@ public partial class MainWindow : Window
         // Etiquetas que todos los elementos seleccionados tienen en común
         var common = rows.Skip(1).Aggregate(rows[0].Tags.Select(t => t.Id),
             (acc, r) => acc.Intersect(r.Tags.Select(t => t.Id))).ToList();
-        int? year = rows.Select(r => r.Year).Distinct().Count() == 1 ? rows[0].Year : null;
+        string? year = rows.Select(r => r.Year).Distinct().Count() == 1 ? rows[0].Year : null;
         bool anyFolder = rows.Any(r => r.IsFolder);
 
         var dlg = new FileDetailsWindow(svc, rows.Select(r => r.IsFolder ? "📁 " + r.Name : r.Name).ToList(), year, common,
-            L.T("Edit year and tags", "Editar año y etiquetas"), L.T("Save", "Guardar"),
+            L.T("Edit folder and tags", "Editar carpeta y etiquetas"), L.T("Save", "Guardar"),
             countUnit: anyFolder ? L.T("items", "elementos") : L.T("files", "archivos"),
             tagsHint: anyFolder ? L.T("For folders, tags are applied to the folder, not to the files inside.", "En las carpetas, las etiquetas se ponen a la carpeta, no a los archivos de adentro.") : null,
-            confirmed: rows.Any(r => !IsNewRow(r)), onlyFolders: rows.All(r => r.IsFolder))
+            confirmed: rows.Any(r => !IsNewRow(r)), onlyFolders: rows.All(r => r.IsFolder), severalFolders: year == null)
             { Owner = this };
         if (dlg.ShowDialog() != true) return;
 
@@ -1186,7 +1322,7 @@ public partial class MainWindow : Window
             {
                 svc.SetFolderTags(r.Year, r.RelativePath, dlg.SelectedTagIds);
                 if (wereNew.Contains(r)) MarkPending(new[] { r });
-                if (Directory.Exists(r.FullPath)) svc.ChangeFolderYear(r.Year, r.RelativePath, dlg.SelectedYear);
+                if (dlg.SelectedYear.Length > 0 && Directory.Exists(r.FullPath)) svc.ChangeFolderYear(r.Year, r.RelativePath, dlg.SelectedYear);
             }
             catch (Exception ex) { errors.Add($"• {r.Name}: {ex.Explain()}"); }
         }
@@ -1194,7 +1330,7 @@ public partial class MainWindow : Window
         {
             try
             {
-                svc.ChangeYear(r.Entry!, dlg.SelectedYear);
+                if (dlg.SelectedYear.Length > 0) svc.ChangeYear(r.Entry!, dlg.SelectedYear);
                 r.Entry!.TagIds = dlg.SelectedTagIds.ToList();
                 if (wereNew.Contains(r)) MarkPending(new[] { r });
             }
@@ -1476,7 +1612,7 @@ public partial class MainWindow : Window
         }
     }
 
-    /// <summary>Muestra los favoritos de todos los años; si ya se estaban mostrando, vuelve a ver todo.</summary>
+    /// <summary>Muestra los favoritos de todas las carpetas; si ya se estaban mostrando, vuelve a ver todo.</summary>
     void Favorites_Click(object sender, RoutedEventArgs e)
     {
         if (svc?.FavoriteTag is not FileTag fav) return;
@@ -1554,7 +1690,7 @@ public partial class MainWindow : Window
         menu.Items.Clear();
         // Con varias pestañas, las ideas van agrupadas por pestaña (un submenú cada una)
         var tabs = IdeasView.IdeasByTab();
-        foreach (var (tab, ideas) in tabs)
+        foreach (var (tabId, tab, ideas) in tabs)
         {
             ItemsControl target = menu;
             if (tabs.Count > 1)
@@ -1577,6 +1713,22 @@ public partial class MainWindow : Window
                 };
                 item.Click += (_, _) => LinkToIdea(id, title, fileIds);
                 target.Items.Add(item);
+            }
+            if (tabs.Count > 1)
+            {
+                // Al final de cada pestaña: crear ahí mismo una idea nueva con estos archivos
+                if (target.Items.Count > 0) target.Items.Add(new Separator());
+                var here = new MenuItem
+                {
+                    Header = fileIds.Count == 1 ? L.T("New idea with this file", "Nueva idea con este archivo") : L.T($"New idea with these {fileIds.Count} files", $"Nueva idea con estos {fileIds.Count} archivos"),
+                    Icon = MenuGlyph("\uE710"),
+                };
+                here.Click += (_, _) =>
+                {
+                    if (IdeasView.Visibility != Visibility.Visible) Ideas_Click(IdeasButton, new RoutedEventArgs());
+                    IdeasView.NewIdeaWithFiles(fileIds, tabId);
+                };
+                target.Items.Add(here);
             }
         }
         if (menu.Items.Count > 0) menu.Items.Add(new Separator());

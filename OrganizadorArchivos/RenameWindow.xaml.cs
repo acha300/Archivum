@@ -29,13 +29,40 @@ public partial class RenameWindow : Window
         };
     }
 
+    /// <summary>La misma ventana, para escribir el nombre de una carpeta nueva.</summary>
+    public static RenameWindow ForNewFolder(Func<string, string?> validate)
+    {
+        var w = new RenameWindow("", true, validate) { Title = L.T("New folder", "Nueva carpeta") };
+        w.HeaderText.Text = w.Title;
+        w.NameLabel.Text = L.T("Folder name", "Nombre de la carpeta");
+        w.OkButton.Content = L.T("Create", "Crear");
+        return w;
+    }
+
+    /// <summary>La misma ventana, para confirmar que se elimina una carpeta: hay que escribir su nombre.</summary>
+    public static RenameWindow ForDelete(string folder, string info)
+    {
+        bool Same(string typed) => typed.Equals(folder, StringComparison.CurrentCultureIgnoreCase);
+        var w = new RenameWindow("", true, n => Same(n) ? null : L.T("The name does not match.", "El nombre no coincide.")) { Title = L.T("Delete folder", "Eliminar carpeta") };
+        w.HeaderText.Text = L.T($"Delete the folder “{folder}”", $"Eliminar la carpeta «{folder}»");
+        w.InfoText.Text = info;
+        w.InfoText.Visibility = Visibility.Visible;
+        w.NameLabel.Text = L.T($"To confirm, type its name: {folder}", $"Para confirmar, escribe su nombre: {folder}");
+        w.OkButton.Content = L.T("Send to Recycle Bin", "Enviar a la papelera");
+        w.OkButton.SetResourceReference(BackgroundProperty, "Danger");
+        w.OkButton.SetResourceReference(BorderBrushProperty, "Danger");
+        w.OkButton.IsEnabled = false;
+        w.NameBox.TextChanged += (_, _) => w.OkButton.IsEnabled = Same(LibraryService.CleanName(w.NameBox.Text));
+        return w;
+    }
+
     void Ok_Click(object sender, RoutedEventArgs e)
     {
-        var name = NameBox.Text.Trim().TrimEnd('.');
+        var name = LibraryService.CleanName(NameBox.Text);
         if (!isFolder && Path.GetExtension(name).Length == 0 && Path.GetExtension(oldName).Length > 0)
             name += Path.GetExtension(oldName); // si se borró la extensión, se conserva la original
 
-        if (name == oldName) { DialogResult = false; return; }
+        if (name == oldName && name.Length > 0) { DialogResult = false; return; }
 
         var error = validate(name);
         if (error != null)

@@ -79,13 +79,15 @@ public static class TagRules
     }
 }
 
-/// <summary>Un archivo guardado dentro de la carpeta de su año.</summary>
+/// <summary>Un archivo guardado dentro de su carpeta principal.</summary>
 public class FileEntry
 {
     public string Id { get; set; } = Guid.NewGuid().ToString("N");
-    /// <summary>Ruta relativa a la carpeta del año, p. ej. "foto.jpg" o "Vacaciones\playa\foto.jpg".</summary>
+    /// <summary>Ruta relativa a su carpeta principal, p. ej. "foto.jpg" o "Vacaciones\playa\foto.jpg".</summary>
     public string FileName { get; set; } = "";
-    public int Year { get; set; }
+    /// <summary>Carpeta principal donde está (p. ej. "2026" o "Fotos"). En biblioteca.json se sigue llamando «Year».</summary>
+    [System.Text.Json.Serialization.JsonConverter(typeof(FolderNameConverter))]
+    public string Year { get; set; } = "";
     public List<string> TagIds { get; set; } = new();
     public DateTime AddedAt { get; set; } = DateTime.Now;
     /// <summary>Ya tiene etiquetas pero sigue en «Nuevos» hasta que se pulse «Confirmar».</summary>
@@ -131,9 +133,11 @@ public class FileEntry
 public class FolderEntry
 {
     public string Id { get; set; } = Guid.NewGuid().ToString("N");
-    /// <summary>Ruta relativa a la carpeta del año, p. ej. "Vacaciones" o "Vacaciones\playa".</summary>
+    /// <summary>Ruta relativa a su carpeta principal, p. ej. "Vacaciones" o "Vacaciones\playa".</summary>
     public string Path { get; set; } = "";
-    public int Year { get; set; }
+    /// <summary>Carpeta principal donde está (p. ej. "2026" o "Fotos"). En biblioteca.json se sigue llamando «Year».</summary>
+    [System.Text.Json.Serialization.JsonConverter(typeof(FolderNameConverter))]
+    public string Year { get; set; } = "";
     public List<string> TagIds { get; set; } = new();
     public DateTime AddedAt { get; set; } = DateTime.Now;
     /// <summary>Ya tiene etiquetas pero sigue en «Nuevos» hasta que se pulse «Confirmar».</summary>
@@ -145,10 +149,52 @@ public class FolderEntry
     public DateTime? MissingSince { get; set; }
 }
 
+/// <summary>
+/// Nombre de una carpeta principal. Las versiones anteriores guardaban un número (el año): se lee igual, y los nombres
+/// que son un año se siguen guardando como número para que esas versiones puedan abrir la biblioteca.
+/// </summary>
+public class FolderNameConverter : System.Text.Json.Serialization.JsonConverter<string>
+{
+    public override string Read(ref System.Text.Json.Utf8JsonReader reader, Type type, System.Text.Json.JsonSerializerOptions options) =>
+        reader.TokenType == System.Text.Json.JsonTokenType.Number
+            ? reader.GetInt32().ToString(System.Globalization.CultureInfo.InvariantCulture)
+            : reader.GetString() ?? "";
+
+    public override void Write(System.Text.Json.Utf8JsonWriter writer, string value, System.Text.Json.JsonSerializerOptions options)
+    {
+        // Solo si al leerlo vuelve a quedar igual («0950» no es lo mismo que 950)
+        if (value.Length == 4 && value[0] is '1' or '2' && value.All(char.IsAsciiDigit)) writer.WriteNumberValue(int.Parse(value));
+        else writer.WriteStringValue(value);
+    }
+}
+
+public class FolderNameListConverter : System.Text.Json.Serialization.JsonConverter<List<string>>
+{
+    static readonly FolderNameConverter One = new();
+
+    public override List<string> Read(ref System.Text.Json.Utf8JsonReader reader, Type type, System.Text.Json.JsonSerializerOptions options)
+    {
+        var list = new List<string>();
+        if (reader.TokenType != System.Text.Json.JsonTokenType.StartArray) throw new System.Text.Json.JsonException();
+        while (reader.Read() && reader.TokenType != System.Text.Json.JsonTokenType.EndArray)
+            list.Add(One.Read(ref reader, typeof(string), options));
+        return list;
+    }
+
+    public override void Write(System.Text.Json.Utf8JsonWriter writer, List<string> value, System.Text.Json.JsonSerializerOptions options)
+    {
+        writer.WriteStartArray();
+        foreach (var name in value) One.Write(writer, name, options);
+        writer.WriteEndArray();
+    }
+}
+
 /// <summary>Contenido de biblioteca.json (se guarda en la carpeta principal).</summary>
 public class Library
 {
-    public List<int> Years { get; set; } = new();
+    /// <summary>Las carpetas principales. Antes solo podían ser años, y por eso se llaman «Years».</summary>
+    [System.Text.Json.Serialization.JsonConverter(typeof(FolderNameListConverter))]
+    public List<string> Years { get; set; } = new();
     public List<FileTag> Tags { get; set; } = new();
     public List<FileEntry> Files { get; set; } = new();
     public List<FolderEntry> Folders { get; set; } = new();
@@ -290,7 +336,7 @@ public class FileRow : INotifyPropertyChanged
     }
 
     /// <summary>Fila de carpeta.</summary>
-    public FileRow(int year, string relativePath, string fullPath, FolderEntry? folder, List<FileTag> tags, int fileCount)
+    public FileRow(string year, string relativePath, string fullPath, FolderEntry? folder, List<FileTag> tags, int fileCount)
     {
         FolderInfo = folder;
         FullPath = fullPath;
@@ -310,12 +356,13 @@ public class FileRow : INotifyPropertyChanged
     public int FileCount { get; }
     public string FullPath { get; }
     public List<FileTag> Tags { get; }
-    /// <summary>Ruta relativa a la carpeta del año.</summary>
+    /// <summary>Ruta relativa a su carpeta principal.</summary>
     public string RelativePath { get; }
     public string Name => System.IO.Path.GetFileName(RelativePath);
-    /// <summary>Subcarpeta donde está, dentro de la carpeta del año ("" si está en la raíz del año).</summary>
+    /// <summary>Subcarpeta donde está, dentro de su carpeta principal ("" si está directamente en ella).</summary>
     public string Folder => System.IO.Path.GetDirectoryName(RelativePath) ?? "";
-    public int Year { get; }
+    /// <summary>Carpeta principal donde está.</summary>
+    public string Year { get; }
     public DateTime AddedAt { get; }
     public string DateText => L.DayTime(AddedAt);
     public string SizeText { get; }
@@ -402,7 +449,7 @@ public class FileRow : INotifyPropertyChanged
         try { return Directory.GetCreationTime(path); } catch { return DateTime.Now; }
     }
 
-    static string FormatSize(long bytes)
+    public static string FormatSize(long bytes)
     {
         string[] units = { "B", "KB", "MB", "GB", "TB" };
         double size = bytes;
@@ -412,10 +459,29 @@ public class FileRow : INotifyPropertyChanged
     }
 }
 
-public record YearItem(int? Year, string Label);
+/// <summary>Una carpeta principal en la barra lateral (Year null = todas), con lo que pesa.</summary>
+public class YearItem(string? year, string label) : INotifyPropertyChanged
+{
+    public string? Year { get; } = year;
+    public string Label { get; } = label;
+    string sizeText = "";
+    /// <summary>Lo que pesa en total ("" mientras se calcula).</summary>
+    public string SizeText
+    {
+        get => sizeText;
+        set
+        {
+            if (sizeText == value) return;
+            sizeText = value;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(SizeText)));
+        }
+    }
+    public event PropertyChangedEventHandler? PropertyChanged;
+    public override string ToString() => Label; // lo que lee el narrador de Windows
+}
 
 /// <summary>Un tramo de la ruta actual ("2025 › Vacaciones › playa").</summary>
-public record Crumb(string Label, int? Year, string Path, bool First, bool Last)
+public record Crumb(string Label, string? Year, string Path, bool First, bool Last)
 {
     public System.Windows.Visibility SeparatorVisibility =>
         First ? System.Windows.Visibility.Collapsed : System.Windows.Visibility.Visible;

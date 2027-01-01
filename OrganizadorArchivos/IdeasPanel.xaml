@@ -79,6 +79,7 @@
                     <Line x:Name="TempLine" Visibility="Collapsed" StrokeThickness="2" StrokeDashArray="4 3"
                           Stroke="{DynamicResource Accent}" IsHitTestVisible="False"/>
                     <Canvas x:Name="NodesLayer"/>
+                    <Rectangle x:Name="SelectBox" Visibility="Collapsed" IsHitTestVisible="False" Stroke="{DynamicResource Accent}" StrokeDashArray="4 3" RadiusX="4" RadiusY="4"/>
                 </Canvas>
 
                 <TextBlock x:Name="EmptyHint" HorizontalAlignment="Center" VerticalAlignment="Center" TextAlignment="Center"
