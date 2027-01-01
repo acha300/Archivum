@@ -19,8 +19,10 @@ public partial class DupsPanel : UserControl
     public event Action? CloseRequested;
     /// <summary>Cambió algo que afecta los grupos (nivel o descartes): la ventana actualiza el número de «Duplicados».</summary>
     public event Action<int>? Changed;
-    /// <summary>Enviar estos archivos a la papelera (la ventana principal lo hace; el panel actualiza solo ese grupo).</summary>
-    public event Action<List<FileEntry>>? TrashRequested;
+    /// <summary>Conservar el primero y enviar los demás a la papelera (la ventana principal lo hace; el panel actualiza solo ese grupo).</summary>
+    public event Action<FileEntry, List<FileEntry>>? TrashRequested;
+    /// <summary>Poner (true) o quitar una etiqueta a un archivo (lo hace y lo guarda la ventana principal).</summary>
+    public event Action<FileEntry, FileTag, bool>? TagRequested;
 
     public DupsPanel()
     {
@@ -36,6 +38,7 @@ public partial class DupsPanel : UserControl
         svc = s;
         allGroups = new();
         shown.Clear();
+        rows.Clear();
         thumbQueue.Clear();
     }
 
@@ -89,12 +92,17 @@ public partial class DupsPanel : UserControl
 
     /// <summary>Todos los grupos (los que se muestran son los primeros <see cref="MaxGroupsShown"/>).</summary>
     List<DupGroup> allGroups = new();
-    /// <summary>Tarjetas en pantalla. Al descartar o resolver se cambia solo la tarjeta afectada.</summary>
-    readonly System.Collections.ObjectModel.ObservableCollection<GroupVM> shown = new();
-    int groupSeq;
+    /// <summary>Grupos que se muestran. Al descartar o resolver se cambia solo el afectado.</summary>
+    readonly List<GroupVM> shown = new();
+    /// <summary>Lo mismo, fila por fila: el título de cada grupo y después sus archivos.</summary>
+    System.Collections.ObjectModel.ObservableCollection<object> rows = new();
+
+    static IEnumerable<object> RowsOf(GroupVM g) => g.Files.Prepend<object>(g);
+
+    ScrollViewer? GroupScroll => GroupList.Template?.FindName("Scroll", GroupList) as ScrollViewer;
 
     /// <summary>Desplaza la lista con las flechas (+1 abajo, -1 arriba).</summary>
-    public void ScrollLines(int dir) => GroupScroll.ScrollToVerticalOffset(GroupScroll.VerticalOffset + dir * 48);
+    public void ScrollLines(int dir) => GroupScroll?.ScrollToVerticalOffset(GroupScroll.VerticalOffset + dir * 48);
 
     /// <summary>
     /// Vuelve a armar todos los grupos (al abrir el panel, al cambiar el nivel o cuando el análisis encontró algo nuevo).
@@ -107,13 +115,15 @@ public partial class DupsPanel : UserControl
         var old = shown.SelectMany(g => g.Files).GroupBy(f => f.Entry).ToDictionary(g => g.Key, g => g.First());
 
         allGroups = DupFinder.FindGroups(lib.Data.Files, DupFinder.MaxDistance(Level), lib.Data.DupIgnored);
-        double offset = GroupScroll.VerticalOffset;
-        if (GroupList.ItemsSource != shown) GroupList.ItemsSource = shown;
+        double offset = GroupScroll?.VerticalOffset ?? 0;
         shown.Clear();
-        thumbQueue.Clear();
         foreach (var g in allGroups.Take(MaxGroupsShown)) shown.Add(MakeGroupVM(g, old));
-        GroupScroll.UpdateLayout();
-        GroupScroll.ScrollToVerticalOffset(offset);
+        GroupList.ItemsSource = rows = new(shown.SelectMany(RowsOf));
+        if (offset > 0)
+        {
+            GroupList.UpdateLayout();
+            GroupScroll?.ScrollToVerticalOffset(offset);
+        }
         UpdateSummary();
     }
 
@@ -125,26 +135,28 @@ public partial class DupsPanel : UserControl
     {
         if (svc == null || shown.Count == 0) return;
         var alive = svc.Data.Files.ToHashSet();
-        if (shown.Any(g => g.Files.Any(f => !alive.Contains(f.Entry)))) Rebuild();
+        if (shown.Any(g => g.Files.Any(f => !alive.Contains(f.Entry)))) { Rebuild(); return; }
+        foreach (var f in shown.SelectMany(g => g.Files)) f.Tags = TagsOf(f.Entry); // pudieron cambiar
     }
+
+    List<FileTag> TagsOf(FileEntry e) => svc!.Data.Tags.Where(t => e.TagIds.Contains(t.Id)).OrderBy(t => t.Label, StringComparer.CurrentCultureIgnoreCase).ToList();
 
     /// <summary>Tarjeta de un grupo; reutiliza las filas que ya existían (con su miniatura y la marca de «conservar»).</summary>
     GroupVM MakeGroupVM(DupGroup g, Dictionary<FileEntry, FileVM>? reuse)
     {
         var lib = svc!;
-        string name = $"G{groupSeq++}"; // nombre nuevo: que los círculos de grupos distintos no se mezclen
         var files = g.Files
             .OrderBy(f => f.Archived)                // primero los activos
             .ThenByDescending(f => f.HashSize)       // el de más calidad (más grande) primero
             .ThenBy(f => f.AddedAt)
-            .Select(f => reuse != null && reuse.TryGetValue(f, out var vm) ? vm : new FileVM(f, lib.FullPath(f)))
+            .Select(f => reuse != null && reuse.TryGetValue(f, out var vm) ? vm : new FileVM(f, lib.FullPath(f), EnqueueThumb))
             .ToList();
         var keep = files.FirstOrDefault(f => f.Keep) ?? files[0];
         foreach (var f in files)
         {
-            f.GroupName = name;
+            f.IsLast = f == files[^1];
             f.Keep = f == keep;
-            if (f.Thumb == null) EnqueueThumb(f);
+            f.Tags = TagsOf(f.Entry);
         }
         return new GroupVM(g, files);
     }
@@ -166,8 +178,15 @@ public partial class DupsPanel : UserControl
         if (si >= 0)
         {
             shown.RemoveAt(si);
+            int ri = rows.IndexOf(g);
+            for (int n = g.Files.Count; n >= 0; n--) rows.RemoveAt(ri + n);
             var reuse = remaining.ToDictionary(f => f.Entry);
-            foreach (var part in parts) shown.Insert(si++, MakeGroupVM(part, reuse));
+            foreach (var part in parts)
+            {
+                var vm = MakeGroupVM(part, reuse);
+                shown.Insert(si++, vm);
+                foreach (var row in RowsOf(vm)) rows.Insert(ri++, row);
+            }
         }
 
         // Si había grupos sin mostrar (más de 200), sube el siguiente
@@ -175,7 +194,11 @@ public partial class DupsPanel : UserControl
         {
             var visible = shown.Select(v => v.Source).ToHashSet();
             foreach (var next in allGroups.Where(x => !visible.Contains(x)).Take(MaxGroupsShown - shown.Count))
-                shown.Add(MakeGroupVM(next, null));
+            {
+                var vm = MakeGroupVM(next, null);
+                shown.Add(vm);
+                foreach (var row in RowsOf(vm)) rows.Add(row);
+            }
         }
         UpdateSummary();
     }
@@ -204,7 +227,7 @@ public partial class DupsPanel : UserControl
         Changed?.Invoke(extra);
     }
 
-    // ---------- Miniaturas: una cola, de a una en segundo plano ----------
+    // ---------- Miniaturas: una cola, de a una en segundo plano (solo las de las filas que se llegan a ver) ----------
 
     readonly Queue<FileVM> thumbQueue = new();
     bool thumbsRunning;
@@ -226,8 +249,12 @@ public partial class DupsPanel : UserControl
                 if (f.Thumb != null) continue;
                 var path = f.Path;
                 if (MediaViewer.GetKind(path) is MediaKind.Blend or MediaKind.Model3D) continue; // solo el ícono
-                var key = PreviewCache.Key(path, 112, "dup");
-                if (PreviewCache.Get(key) is { } cached) { f.Thumb = cached; continue; }
+                var (key, saved) = await Task.Run(() =>
+                {
+                    var k = PreviewCache.Key(path, 112, "dup");
+                    return (k, PreviewCache.Get(k));
+                });
+                if (saved is { } cached) { f.Thumb = cached; continue; }
                 using (DupFinder.Hold())
                 {
                     var thumb = await Task.Run(() => LoadThumb(path));
@@ -274,12 +301,17 @@ public partial class DupsPanel : UserControl
                    (trash.Count > 10 ? L.T($"\n… and {trash.Count - 10} more", $"\n… y {trash.Count - 10} más") : "");
         var msg = L.T($"“{keep.RelPath}” will be kept.\n\n", $"Se conservará «{keep.RelPath}».\n\n") +
                   L.T($"{(trash.Count == 1 ? "This file" : $"These {trash.Count} files")} will be sent to the Windows Recycle Bin:\n{list}", $"{(trash.Count == 1 ? "Este archivo se enviará" : $"Estos {trash.Count} archivos se enviarán")} a la papelera de reciclaje de Windows:\n{list}");
+        var tagsById = svc.Data.Tags.ToDictionary(t => t.Id);
+        var moved = TagRules.Merge(keep.Entry.TagIds, trash.SelectMany(f => f.Entry.TagIds), tagsById).Except(keep.Entry.TagIds)
+            .Where(tagsById.ContainsKey).Select(id => tagsById[id].Label).ToList();
+        if (moved.Count > 0)
+            msg += L.T($"\n\nThe file you keep will also get these tags: {string.Join(", ", moved)}.", $"\n\nEl archivo que conservas recibirá también estas etiquetas: {string.Join(", ", moved)}.");
         if (!g.Exact)
             msg += L.T("\n\nThese images are similar, not identical: check that they really are the same one.", "\n\nSon imágenes parecidas, no idénticas: revisa que de verdad sean la misma.");
         if (AppDialog.Show(Window.GetWindow(this), msg, L.T("Resolve duplicates", "Resolver duplicados"), MessageBoxButton.YesNo, MessageBoxImage.Warning,
                 L.T("Send to Recycle Bin", "Enviar a la papelera"), L.T("Cancel", "Cancelar")) != MessageBoxResult.Yes) return;
 
-        TrashRequested?.Invoke(trash.Select(f => f.Entry).ToList());
+        TrashRequested?.Invoke(keep.Entry, trash.Select(f => f.Entry).ToList());
         // Lo que no se pudo borrar sigue en la biblioteca: se reagrupa solo eso
         var alive = svc.Data.Files.ToHashSet();
         Regroup(g, g.Files.Where(f => alive.Contains(f.Entry)).ToList());
@@ -338,7 +370,84 @@ public partial class DupsPanel : UserControl
     {
         if ((sender as FrameworkElement)?.Tag is not FileVM f) return;
         if (e.ClickCount == 2) { OpenPath(f.Path); return; }
-        f.Keep = true;
+        KeepOnly(f);
+    }
+
+    void Keep_Click(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.Tag is FileVM f) KeepOnly(f);
+    }
+
+    /// <summary>Marca este archivo para conservarlo y desmarca los demás de su grupo (estén o no a la vista).</summary>
+    void KeepOnly(FileVM f)
+    {
+        if (shown.FirstOrDefault(g => g.Files.Contains(f)) is not { } group) return;
+        foreach (var other in group.Files) other.Keep = other == f;
+    }
+
+    /// <summary>Menú con todas las etiquetas: cada clic pone o quita una, y queda abierto para marcar varias.</summary>
+    void Tags_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { Tag: FileVM f } button || svc == null) return;
+        var menu = new ContextMenu { PlacementTarget = button, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
+        var items = new List<(MenuItem Item, FileTag Tag)>();
+
+        void UpdateItems()
+        {
+            var current = TagsOf(f.Entry);
+            foreach (var (item, tag) in items)
+            {
+                item.IsChecked = f.Entry.TagIds.Contains(tag.Id);
+                item.IsEnabled = TagRules.CanToggle(current, tag, !MainWindow.IsNewFile(f.Entry));
+            }
+        }
+
+        foreach (var tag in svc.Data.Tags.OrderBy(t => t.Label, StringComparer.CurrentCultureIgnoreCase))
+        {
+            var item = new MenuItem
+            {
+                Header = tag.Label,
+                StaysOpenOnClick = true,
+                Icon = new System.Windows.Shapes.Ellipse { Width = 14, Height = 14, Fill = tag.Brush },
+            };
+            item.Click += (_, _) =>
+            {
+                SetTag(f, tag, !f.Entry.TagIds.Contains(tag.Id));
+                UpdateItems();
+            };
+            items.Add((item, tag));
+            menu.Items.Add(item);
+        }
+        UpdateItems();
+
+        if (items.Count > 0) menu.Items.Add(new Separator());
+        var add = new MenuItem
+        {
+            Header = L.T("New tag...", "Nueva etiqueta..."),
+            Icon = new TextBlock { Text = "\uE710", Style = (Style)FindResource("MenuGlyph") },
+        };
+        add.Click += (_, _) => NewTag(f);
+        menu.Items.Add(add);
+        menu.IsOpen = true;
+    }
+
+    void NewTag(FileVM f)
+    {
+        if (svc == null) return;
+        var lib = svc;
+        // Si ya existe una con ese nombre se usa esa
+        var dlg = RenameWindow.ForNewTag(n => lib.Data.Tags.Any(t => t.IsNamed(n)) ? null : TagNames.Validate(n, lib.Data.Tags));
+        dlg.Owner = Window.GetWindow(this);
+        if (dlg.ShowDialog() != true) return;
+        var tag = lib.Data.Tags.FirstOrDefault(t => t.IsNamed(dlg.NewName));
+        if (tag == null) lib.Data.Tags.Add(tag = new FileTag { Name = dlg.NewName, Color = ColorUtil.NextColor(lib.Data.Tags.Count) });
+        SetTag(f, tag, true);
+    }
+
+    void SetTag(FileVM f, FileTag tag, bool on)
+    {
+        TagRequested?.Invoke(f.Entry, tag, on);
+        f.Tags = TagsOf(f.Entry);
     }
 
     void Open_Click(object sender, RoutedEventArgs e)
@@ -394,8 +503,13 @@ public partial class DupsPanel : UserControl
 
     public class FileVM : INotifyPropertyChanged
     {
-        public FileVM(FileEntry e, string path)
+        readonly Action<FileVM> needThumb;
+        bool thumbAsked;
+
+        /// <param name="needThumb">Se llama una vez, cuando la fila se va a ver por primera vez.</param>
+        public FileVM(FileEntry e, string path, Action<FileVM> needThumb)
         {
+            this.needThumb = needThumb;
             Entry = e;
             Path = path;
             Name = System.IO.Path.GetFileName(e.FileName);
@@ -407,18 +521,26 @@ public partial class DupsPanel : UserControl
         /// <summary>Ícono del tipo (se ve mientras carga la miniatura, o siempre en los modelos 3D).</summary>
         public string Icon => FileRow.IconFor(Path);
         public Brush IconBrush => FileRow.IconBrushFor(Path);
-        string groupName = "";
-        /// <summary>Grupo de los círculos «conservar» (cambia si el grupo se rearma).</summary>
-        public string GroupName
+        bool isLast;
+        /// <summary>Último del grupo: cierra la tarjeta por abajo.</summary>
+        public bool IsLast
         {
-            get => groupName;
-            set { if (groupName == value) return; groupName = value; Notify(nameof(GroupName)); }
+            get => isLast;
+            set { if (isLast == value) return; isLast = value; Notify(nameof(IsLast)); }
         }
         public string Name { get; }
         public string RelPath { get; }
         public string Details { get; }
         public bool IsArchived => Entry.Archived;
         public string StateText => Entry.Archived ? L.T("Archived", "Archivado") : L.T("Active", "Activo");
+
+        IList<FileTag>? tags;
+        /// <summary>Etiquetas del archivo (se actualizan al volver a abrir el panel).</summary>
+        public IList<FileTag>? Tags
+        {
+            get => tags;
+            set { tags = value; Notify(nameof(Tags)); }
+        }
 
         bool keep;
         public bool Keep
@@ -430,7 +552,11 @@ public partial class DupsPanel : UserControl
         ImageSource? thumb;
         public ImageSource? Thumb
         {
-            get => thumb;
+            get
+            {
+                if (!thumbAsked) { thumbAsked = true; needThumb(this); }
+                return thumb;
+            }
             set { thumb = value; Notify(nameof(Thumb)); }
         }
 

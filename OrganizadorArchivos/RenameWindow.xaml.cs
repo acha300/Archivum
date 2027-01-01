@@ -9,6 +9,9 @@ public partial class RenameWindow : Window
     readonly bool isFolder;
     readonly Func<string, string?> validate;
 
+    /// <summary>Cómo se limpia lo escrito (los nombres de archivo no pueden acabar en punto; las etiquetas sí).</summary>
+    Func<string, string> cleanName = LibraryService.CleanName;
+
     public string NewName { get; private set; } = "";
 
     /// <param name="validate">Devuelve un mensaje de error, o null si el nombre sirve.</param>
@@ -39,6 +42,16 @@ public partial class RenameWindow : Window
         return w;
     }
 
+    /// <summary>La misma ventana, para escribir el nombre de una etiqueta nueva.</summary>
+    public static RenameWindow ForNewTag(Func<string, string?> validate)
+    {
+        var w = new RenameWindow("", true, validate) { Title = L.T("New tag", "Nueva etiqueta"), cleanName = n => n.Trim() };
+        w.HeaderText.Text = w.Title;
+        w.NameLabel.Text = L.T("Tag name", "Nombre de la etiqueta");
+        w.OkButton.Content = L.T("Create", "Crear");
+        return w;
+    }
+
     /// <summary>La misma ventana, para confirmar que se elimina una carpeta: hay que escribir su nombre.</summary>
     public static RenameWindow ForDelete(string folder, string info)
     {
@@ -58,7 +71,7 @@ public partial class RenameWindow : Window
 
     void Ok_Click(object sender, RoutedEventArgs e)
     {
-        var name = LibraryService.CleanName(NameBox.Text);
+        var name = cleanName(NameBox.Text);
         if (!isFolder && Path.GetExtension(name).Length == 0 && Path.GetExtension(oldName).Length > 0)
             name += Path.GetExtension(oldName); // si se borró la extensión, se conserva la original
 

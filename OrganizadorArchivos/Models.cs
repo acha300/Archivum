@@ -77,6 +77,16 @@ public static class TagRules
         if (!result.Contains(tag.Id)) result.Add(tag.Id);
         return result;
     }
+
+    /// <summary>Suma las etiquetas de otros archivos sin mezclar «carpeta» con las demás. Nunca quita las que ya tenía.</summary>
+    public static List<string> Merge(List<string> ids, IEnumerable<string> others, IDictionary<string, FileTag> all)
+    {
+        bool Unique(string id) => all.TryGetValue(id, out var t) && t.IsUnique;
+        if (ids.Any(Unique)) return ids;
+        var extra = others.Where(id => !ids.Contains(id)).Distinct().ToList();
+        if (ids.Count > 0 || extra.Any(id => !Unique(id))) extra.RemoveAll(Unique);
+        return ids.Concat(extra).ToList();
+    }
 }
 
 /// <summary>Un archivo guardado dentro de su carpeta principal.</summary>

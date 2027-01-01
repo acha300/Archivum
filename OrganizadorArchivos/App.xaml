@@ -463,7 +463,10 @@
                             <Border.Effect>
                                 <DropShadowEffect BlurRadius="16" ShadowDepth="3" Direction="270" Opacity="0.22" Color="Black"/>
                             </Border.Effect>
-                            <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Cycle"/>
+                            <!-- Si no cabe en la pantalla, se desplaza -->
+                            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                                <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Cycle"/>
+                            </ScrollViewer>
                         </Border>
                     </ControlTemplate>
                 </Setter.Value>

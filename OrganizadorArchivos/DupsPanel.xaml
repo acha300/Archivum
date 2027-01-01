@@ -101,93 +101,112 @@
             </DockPanel>
         </Border>
 
-        <!-- Grupos -->
-        <ScrollViewer x:Name="GroupScroll" Grid.Row="2" Margin="0,12,0,0" VerticalScrollBarVisibility="Auto">
-            <StackPanel Margin="0,0,4,0">
-                <TextBlock x:Name="EmptyText" Foreground="{DynamicResource Muted}" Margin="2,10" TextWrapping="Wrap" Visibility="Collapsed"/>
-                <ItemsControl x:Name="GroupList">
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate>
-                            <Border Background="{DynamicResource Card}" BorderBrush="{DynamicResource Line}" BorderThickness="1"
-                                    CornerRadius="8" Padding="12,10" Margin="0,0,0,10">
-                                <StackPanel>
-                                    <DockPanel Margin="0,0,0,6">
-                                        <Button DockPanel.Dock="Right" Style="{StaticResource DangerButton}" Margin="6,0,0,0" Padding="12,5"
-                                                Content="{Binding ResolveText}" Tag="{Binding}" Click="Resolve_Click"
-                                                ToolTip="{local:T 'Keeps the marked file and sends the others to the Recycle Bin', 'Conserva el archivo marcado y envía los demás a la papelera de reciclaje'}"/>
-                                        <Button DockPanel.Dock="Right" Style="{StaticResource GhostButton}" Margin="0" Padding="10,5"
-                                                Content="{local:T 'Not duplicates', 'No son duplicados'}" Tag="{Binding}" Click="NotDuplicates_Click"
-                                                ToolTip="{local:T 'They look alike but are different files: do not show them together again', 'Se parecen pero son archivos distintos: no volver a mostrarlos juntos'}"/>
-                                        <TextBlock Text="{Binding Glyph}" FontFamily="Segoe MDL2 Assets" FontSize="14"
-                                                   Foreground="{Binding GlyphBrush}" VerticalAlignment="Center" Margin="0,0,9,0"/>
-                                        <StackPanel VerticalAlignment="Center">
-                                            <TextBlock Text="{Binding Title}" FontWeight="SemiBold"/>
-                                            <TextBlock Text="{Binding Subtitle}" Foreground="{DynamicResource Muted}" FontSize="12"/>
-                                        </StackPanel>
-                                    </DockPanel>
-                                    <ItemsControl ItemsSource="{Binding Files}">
-                                        <ItemsControl.ItemTemplate>
-                                            <DataTemplate>
-                                                <Border x:Name="Row" CornerRadius="6" Padding="6,5" Margin="0,2,0,0" Background="Transparent"
-                                                        MouseLeftButtonDown="Row_MouseDown" Tag="{Binding}" Cursor="Hand"
-                                                        ToolTip="{local:T 'Click: keep this one · Double-click: open', 'Clic: conservar este · Doble clic: abrir'}">
-                                                    <DockPanel>
-                                                        <RadioButton DockPanel.Dock="Left" Style="{StaticResource KeepRadio}" GroupName="{Binding GroupName}"
-                                                                     IsChecked="{Binding Keep, Mode=TwoWay}" VerticalAlignment="Center" Margin="0,0,10,0"
-                                                                     AutomationProperties.Name="{Binding Name}"/>
-                                                        <Border DockPanel.Dock="Left" Width="56" Height="56" CornerRadius="5" Margin="0,0,12,0"
-                                                                Background="{DynamicResource SidebarBg}" ClipToBounds="True">
-                                                            <Grid>
-                                                                <TextBlock Text="{Binding Icon}" FontFamily="Segoe MDL2 Assets" FontSize="22"
-                                                                           Foreground="{Binding IconBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                                                <Image Source="{Binding Thumb}" Stretch="UniformToFill" RenderOptions.BitmapScalingMode="HighQuality"/>
-                                                            </Grid>
-                                                        </Border>
-                                                        <Button DockPanel.Dock="Right" Style="{StaticResource GhostButton}" Margin="4,0,0,0" Padding="8,5"
-                                                                Content="&#xE711;" FontFamily="Segoe MDL2 Assets" Tag="{Binding}" Click="RemoveFromGroup_Click"
-                                                                ToolTip="{local:T 'Not a duplicate: remove it from this group', 'No es duplicado: quitarlo de este grupo'}" VerticalAlignment="Center"
-                                                                AutomationProperties.Name="{Binding Name, StringFormat={local:T 'Remove {0}', 'Quitar {0}'}}"/>
-                                                        <Button DockPanel.Dock="Right" Style="{StaticResource GhostButton}" Margin="4,0,0,0" Padding="8,5"
-                                                                Content="&#xE838;" FontFamily="Segoe MDL2 Assets" Tag="{Binding}" Click="ShowInFolder_Click"
-                                                                ToolTip="{local:T 'Show in folder', 'Mostrar en la carpeta'}" VerticalAlignment="Center"/>
-                                                        <Button DockPanel.Dock="Right" Style="{StaticResource GhostButton}" Margin="4,0,0,0" Padding="8,5"
-                                                                Content="&#xE8A7;" FontFamily="Segoe MDL2 Assets" Tag="{Binding}" Click="Open_Click"
-                                                                ToolTip="{local:T 'Open', 'Abrir'}" VerticalAlignment="Center"/>
-                                                        <Border DockPanel.Dock="Right" CornerRadius="9" Padding="8,2" VerticalAlignment="Center" Margin="8,0,0,0"
-                                                                Background="{DynamicResource Hover}">
-                                                            <TextBlock Text="{Binding StateText}" FontSize="11"/>
-                                                        </Border>
-                                                        <Border DockPanel.Dock="Right" CornerRadius="9" Padding="8,2" VerticalAlignment="Center" Margin="8,0,0,0"
-                                                                Background="{DynamicResource Selected}"
-                                                                Visibility="{Binding Keep, Converter={StaticResource BoolToVis}}">
-                                                            <TextBlock Text="{local:T 'Keeping', 'Se conserva'}" FontSize="11" Foreground="{DynamicResource Text}"/>
-                                                        </Border>
-                                                        <StackPanel VerticalAlignment="Center">
-                                                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
-                                                            <TextBlock Text="{Binding RelPath}" Foreground="{DynamicResource Muted}" FontSize="12"
-                                                                       TextTrimming="CharacterEllipsis" ToolTip="{Binding RelPath}"/>
-                                                            <TextBlock Text="{Binding Details}" Foreground="{DynamicResource Muted}" FontSize="11"/>
-                                                        </StackPanel>
-                                                    </DockPanel>
-                                                </Border>
-                                                <DataTemplate.Triggers>
-                                                    <Trigger SourceName="Row" Property="IsMouseOver" Value="True">
-                                                        <Setter TargetName="Row" Property="Background" Value="{DynamicResource Hover}"/>
-                                                    </Trigger>
-                                                    <DataTrigger Binding="{Binding IsArchived}" Value="True">
-                                                        <Setter TargetName="Row" Property="Opacity" Value="0.7"/>
-                                                    </DataTrigger>
-                                                </DataTemplate.Triggers>
-                                            </DataTemplate>
-                                        </ItemsControl.ItemTemplate>
-                                    </ItemsControl>
+        <!-- Grupos: una sola lista de filas (el título de cada grupo y sus archivos), para que solo se dibuje lo que se ve -->
+        <DockPanel Grid.Row="2" Margin="0,12,0,0">
+            <TextBlock x:Name="EmptyText" DockPanel.Dock="Top" Foreground="{DynamicResource Muted}" Margin="2,10" TextWrapping="Wrap" Visibility="Collapsed"/>
+            <TextBlock x:Name="MoreText" DockPanel.Dock="Bottom" Foreground="{DynamicResource Muted}" FontSize="12" Margin="2,8,0,4" TextWrapping="Wrap" Visibility="Collapsed"/>
+            <ItemsControl x:Name="GroupList" Focusable="False" UseLayoutRounding="True" VirtualizingPanel.IsVirtualizing="True"
+                          VirtualizingPanel.VirtualizationMode="Recycling" VirtualizingPanel.ScrollUnit="Pixel">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate><VirtualizingStackPanel Margin="0,0,4,0"/></ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.Template>
+                    <ControlTemplate TargetType="ItemsControl">
+                        <ScrollViewer x:Name="Scroll" CanContentScroll="True" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                            <ItemsPresenter/>
+                        </ScrollViewer>
+                    </ControlTemplate>
+                </ItemsControl.Template>
+                <ItemsControl.Resources>
+                    <!-- Título del grupo: la parte de arriba de la tarjeta -->
+                    <DataTemplate DataType="{x:Type local:DupsPanel+GroupVM}">
+                        <Border Background="{DynamicResource Card}" BorderBrush="{DynamicResource Line}" BorderThickness="1,1,1,0"
+                                CornerRadius="8,8,0,0" Padding="12,10,12,0">
+                            <DockPanel Margin="0,0,0,6">
+                                <Button DockPanel.Dock="Right" Style="{StaticResource DangerButton}" Margin="6,0,0,0" Padding="12,5"
+                                        Content="{Binding ResolveText}" Tag="{Binding}" Click="Resolve_Click"
+                                        ToolTip="{local:T 'Keeps the marked file and sends the others to the Recycle Bin', 'Conserva el archivo marcado y envía los demás a la papelera de reciclaje'}"/>
+                                <Button DockPanel.Dock="Right" Style="{StaticResource GhostButton}" Margin="0" Padding="10,5"
+                                        Content="{local:T 'Not duplicates', 'No son duplicados'}" Tag="{Binding}" Click="NotDuplicates_Click"
+                                        ToolTip="{local:T 'They look alike but are different files: do not show them together again', 'Se parecen pero son archivos distintos: no volver a mostrarlos juntos'}"/>
+                                <TextBlock Text="{Binding Glyph}" FontFamily="Segoe MDL2 Assets" FontSize="14"
+                                           Foreground="{Binding GlyphBrush}" VerticalAlignment="Center" Margin="0,0,9,0"/>
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding Title}" FontWeight="SemiBold"/>
+                                    <TextBlock Text="{Binding Subtitle}" Foreground="{DynamicResource Muted}" FontSize="12"/>
                                 </StackPanel>
+                            </DockPanel>
+                        </Border>
+                    </DataTemplate>
+                    <!-- Archivo; el último cierra la tarjeta. Cada fila pisa 1 px de la anterior para que no se vea una línea entre las dos -->
+                    <DataTemplate DataType="{x:Type local:DupsPanel+FileVM}">
+                        <Border x:Name="CardPart" Background="{DynamicResource Card}" BorderBrush="{DynamicResource Line}" BorderThickness="1,0" Padding="12,1,12,0" Margin="0,-1,0,0">
+                            <Border x:Name="Row" CornerRadius="6" Padding="6,5" Margin="0,2,0,0" Background="Transparent"
+                                    MouseLeftButtonDown="Row_MouseDown" Tag="{Binding}" Cursor="Hand"
+                                    ToolTip="{local:T 'Click: keep this one · Double-click: open', 'Clic: conservar este · Doble clic: abrir'}">
+                                <DockPanel>
+                                    <RadioButton DockPanel.Dock="Left" Style="{StaticResource KeepRadio}" IsChecked="{Binding Keep, Mode=OneWay}" Tag="{Binding}" Click="Keep_Click"
+                                                 VerticalAlignment="Center" Margin="0,0,10,0"
+                                                 AutomationProperties.Name="{Binding Name}"/>
+                                    <Border DockPanel.Dock="Left" Width="56" Height="56" CornerRadius="5" Margin="0,0,12,0"
+                                            Background="{DynamicResource SidebarBg}" ClipToBounds="True">
+                                        <Grid>
+                                            <TextBlock Text="{Binding Icon}" FontFamily="Segoe MDL2 Assets" FontSize="22"
+                                                       Foreground="{Binding IconBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                            <Image Source="{Binding Thumb}" Stretch="UniformToFill" RenderOptions.BitmapScalingMode="HighQuality"/>
+                                        </Grid>
+                                    </Border>
+                                    <Button DockPanel.Dock="Right" Style="{StaticResource GhostButton}" Margin="4,0,0,0" Padding="8,5"
+                                            Content="&#xE711;" FontFamily="Segoe MDL2 Assets" Tag="{Binding}" Click="RemoveFromGroup_Click"
+                                            ToolTip="{local:T 'Not a duplicate: remove it from this group', 'No es duplicado: quitarlo de este grupo'}" VerticalAlignment="Center"
+                                            AutomationProperties.Name="{Binding Name, StringFormat={local:T 'Remove {0}', 'Quitar {0}'}}"/>
+                                    <Button DockPanel.Dock="Right" Style="{StaticResource GhostButton}" Margin="4,0,0,0" Padding="8,5"
+                                            Content="&#xE838;" FontFamily="Segoe MDL2 Assets" Tag="{Binding}" Click="ShowInFolder_Click"
+                                            ToolTip="{local:T 'Show in folder', 'Mostrar en la carpeta'}" VerticalAlignment="Center"/>
+                                    <Button DockPanel.Dock="Right" Style="{StaticResource GhostButton}" Margin="4,0,0,0" Padding="8,5"
+                                            Content="&#xE8EC;" FontFamily="Segoe MDL2 Assets" Tag="{Binding}" Click="Tags_Click"
+                                            ToolTip="{local:T 'Tags', 'Etiquetas'}" VerticalAlignment="Center"
+                                            AutomationProperties.Name="{Binding Name, StringFormat={local:T 'Tags of {0}', 'Etiquetas de {0}'}}"/>
+                                    <Button DockPanel.Dock="Right" Style="{StaticResource GhostButton}" Margin="4,0,0,0" Padding="8,5"
+                                            Content="&#xE8A7;" FontFamily="Segoe MDL2 Assets" Tag="{Binding}" Click="Open_Click"
+                                            ToolTip="{local:T 'Open', 'Abrir'}" VerticalAlignment="Center"/>
+                                    <Border DockPanel.Dock="Right" CornerRadius="9" Padding="8,2" VerticalAlignment="Center" Margin="8,0,0,0"
+                                            Background="{DynamicResource Hover}">
+                                        <TextBlock Text="{Binding StateText}" FontSize="11"/>
+                                    </Border>
+                                    <Border DockPanel.Dock="Right" CornerRadius="9" Padding="8,2" VerticalAlignment="Center" Margin="8,0,0,0"
+                                            Background="{DynamicResource Selected}"
+                                            Visibility="{Binding Keep, Converter={StaticResource BoolToVis}}">
+                                        <TextBlock Text="{local:T 'Keeping', 'Se conserva'}" FontSize="11" Foreground="{DynamicResource Text}"/>
+                                    </Border>
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                                        <TextBlock Text="{Binding RelPath}" Foreground="{DynamicResource Muted}" FontSize="12"
+                                                   TextTrimming="CharacterEllipsis" ToolTip="{Binding RelPath}"/>
+                                        <TextBlock Text="{Binding Details}" Foreground="{DynamicResource Muted}" FontSize="11"/>
+                                        <!-- Sus etiquetas: con nombre si caben; si no, círculos de colores (sin etiquetas no ocupa nada) -->
+                                        <local:TagStrip Tags="{Binding Tags}" HorizontalAlignment="Left"/>
+                                    </StackPanel>
+                                </DockPanel>
                             </Border>
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
-                <TextBlock x:Name="MoreText" Foreground="{DynamicResource Muted}" FontSize="12" Margin="2,0,0,10" Visibility="Collapsed"/>
-            </StackPanel>
-        </ScrollViewer>
+                        </Border>
+                        <DataTemplate.Triggers>
+                            <DataTrigger Binding="{Binding IsLast}" Value="True">
+                                <Setter TargetName="CardPart" Property="BorderThickness" Value="1,0,1,1"/>
+                                <Setter TargetName="CardPart" Property="CornerRadius" Value="0,0,8,8"/>
+                                <Setter TargetName="CardPart" Property="Padding" Value="12,1,12,10"/>
+                                <Setter TargetName="CardPart" Property="Margin" Value="0,-1,0,10"/>
+                            </DataTrigger>
+                            <Trigger SourceName="Row" Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Row" Property="Background" Value="{DynamicResource Hover}"/>
+                            </Trigger>
+                            <DataTrigger Binding="{Binding IsArchived}" Value="True">
+                                <Setter TargetName="Row" Property="Opacity" Value="0.7"/>
+                            </DataTrigger>
+                        </DataTemplate.Triggers>
+                    </DataTemplate>
+                </ItemsControl.Resources>
+            </ItemsControl>
+        </DockPanel>
     </Grid>
 </UserControl>

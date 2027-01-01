@@ -24,6 +24,7 @@ public partial class MainWindow : Window
         TagsView.ShowFilesRequested += ShowFilesWithTag;
         DupsView.CloseRequested += ShowFiles;
         DupsView.TrashRequested += TrashDuplicates;
+        DupsView.TagRequested += TagDuplicate;
         DupsView.Changed += SetDupsBadge;
         IdeasView.CloseRequested += ShowFiles;
         IdeasView.OpenFileRequested += OpenIdeaFile;
@@ -637,7 +638,7 @@ public partial class MainWindow : Window
     static string StayKey(FileRow r) => StayKey(r.Year, r.IsFolder, r.RelativePath);
 
     /// <summary>Archivo sin etiquetas o sin confirmar, esté suelto o dentro de una carpeta.</summary>
-    static bool IsNewFile(FileEntry f) => f.TagIds.Count == 0 || f.Pending;
+    internal static bool IsNewFile(FileEntry f) => f.TagIds.Count == 0 || f.Pending;
 
     /// <summary>¿Está en «Nuevos»? Archivo sin confirmar, o carpeta (directamente en una principal) sin confirmar.</summary>
     bool IsNewRow(FileRow r)
@@ -2019,16 +2020,43 @@ public partial class MainWindow : Window
         DupsBadge.Visibility = extra > 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
-    /// <summary>Resolver un grupo: los archivos no elegidos van a la papelera de reciclaje.</summary>
-    void TrashDuplicates(List<FileEntry> files)
+    /// <summary>Pone o quita una etiqueta desde «Duplicados», con las mismas reglas que en la lista.</summary>
+    void TagDuplicate(FileEntry file, FileTag tag, bool add)
+    {
+        if (svc == null) return;
+        var all = svc.Data.Tags.ToDictionary(t => t.Id);
+        var current = file.TagIds.Where(all.ContainsKey).Select(id => all[id]).ToList();
+        bool wasNew = IsNewFile(file);
+        var name = Path.GetFileName(file.FileName);
+        if (add && !TagRules.CanToggle(current, tag, !wasNew))
+        {
+            SaveAndRefresh(); // la etiqueta pudo crearse recién
+            StatusText.Text = L.T($"“{name}”: ", $"«{name}»: ") + TagRules.BlockReason(tag);
+            return;
+        }
+        file.TagIds = add ? TagRules.Add(file.TagIds, tag, all) : file.TagIds.Where(id => id != tag.Id).ToList();
+        if (wasNew) file.Pending = file.TagIds.Count > 0; // sigue en «Nuevos» hasta que se pulse «Confirmar»
+        SaveAndRefresh();
+        StatusText.Text = add ? L.T($"Tag “{tag.Label}” applied to “{name}”.", $"Etiqueta «{tag.Label}» puesta a «{name}».")
+                              : L.T($"Tag “{tag.Label}” removed from “{name}”.", $"Etiqueta «{tag.Label}» quitada de «{name}».");
+    }
+
+    /// <summary>Resolver un grupo: los archivos no elegidos van a la papelera de reciclaje y sus etiquetas pasan al que se conserva.</summary>
+    void TrashDuplicates(FileEntry keep, List<FileEntry> files)
     {
         if (svc == null) return;
         Preview.Release();
+        var tagsById = svc.Data.Tags.ToDictionary(t => t.Id);
         var errors = new List<string>();
         int sent = 0;
         foreach (var f in files)
         {
-            try { svc.Delete(f); sent++; }
+            try
+            {
+                svc.Delete(f);
+                sent++;
+                keep.TagIds = TagRules.Merge(keep.TagIds, f.TagIds, tagsById); // solo las de los que de verdad se borraron
+            }
             catch (Exception ex) { errors.Add($"• {Path.GetFileName(f.FileName)}: {ex.Explain()}"); }
         }
         SaveAndRefresh();
